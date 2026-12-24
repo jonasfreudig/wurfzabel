@@ -345,15 +345,16 @@ window.addEventListener('pointerup',drop);window.addEventListener('pointercancel
 /* ---------- playing a friend ---------- */
 // M is the match: its code, which side this phone is ('a' made the game, 'b' joined) and s, the last agreed state.
 // Boards in s are always seen by 'a'. Only the player whose turn it is may write the next state, n goes up by one each time.
-let M=store.get('match',null),links=[],seen=0,live=null,joinCode='';
+let M=store.get('match',null),links=[],seen=0,live=null,joinCode='',hush=0,fresh='';
 const WEB='https://jonasfreudig.github.io/wurfzabel/', ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const keep=()=>store.set('match',M), other=()=>M.role==='a'?'b':'a', view=(b,by=M.role)=>by==='a'?b.slice():BG.flip(b), near=()=>Date.now()-seen<25000;
-const topic=x=>`jf-backgammon/1/${M.code}/${x}`, cast=(x,o)=>links.forEach(l=>l.send(topic(x),JSON.stringify(o),x==='s'));
+const topic=x=>`jf-backgammon/1/${M.code}/${x}`, cast=(x,o)=>links.forEach(l=>l.send(topic(x),JSON.stringify(o),x!=='l'));
 const hello=()=>{if(M&&!document.hidden)cast('l',{by:M.role,n:M.s?M.s.n:0})};
 function connect(){
   if(!M||links.length)return;const code=M.code;
-  links=RELAYS.map(u=>{const l=relay(u,[topic('s'),topic('l')],(t,p)=>{if(M&&M.code===code)hear(t.slice(-1),p,l)},
-    ()=>{hello();setTimeout(()=>{if(M&&M.code===code&&M.s&&(l.n||0)<M.s.n)l.send(topic('s'),JSON.stringify(M.s),true)},1500)});return l});
+  links=RELAYS.map(u=>{const l=relay(u,[topic('s'),topic('l'),topic('j')],(t,p)=>{if(M&&M.code===code){hear(t.slice(-1),p,l);ping()}},
+    ()=>{hello();if(fresh===code&&!l.told&&M&&M.code===code){l.told=true;l.send(topic('s'),JSON.stringify(M.s),true)} // a brand-new room: nothing newer can be on the relay, so do not wait
+      if(M&&M.role==='b'&&M.s)cast('j',{by:'b'});setTimeout(()=>{if(M&&M.code===code&&M.s&&(l.n||0)<M.s.n)l.send(topic('s'),JSON.stringify(M.s),true)},1500)});return l});
 }
 function disconnect(){links.forEach(l=>l.stop());links=[];seen=0}
 const isDie=n=>Number.isInteger(n)&&n>0&&n<7, isBoard=b=>Array.isArray(b)&&b.length===26&&b.every(Number.isInteger)&&BG.count(b)<=15&&BG.count(BG.flip(b))<=15;
@@ -374,18 +375,26 @@ function hear(kind,text,l){
     if(old&&o.n<old.n)return l.send(topic('s'),JSON.stringify(old),true);
     if(old&&o.n===old.n){if(o.by===old.by||M.role==='a')return} // both tapped Play again: the one from 'a' counts
     else if(old&&o.n===old.n+1&&o.last&&(o.last.b0.join()!==old.b.join()||o.by!==old.turn))return;
+    if(!old&&M.role==='b')cast('j',{by:'b'}); // kept by the relay, so the host learns of it even if their app was closed
     if(o.by==='b')M.on=true;M.s=o;keep();
     if($('home').classList.contains('on')&&sheet!=='friend')home();
     if(($('game').classList.contains('on')&&g&&g.net)||(sheet==='friend'&&!joinCode))openMatch();
-  }else if(kind==='l'&&o&&o.by===other()){
+  }else if(kind==='j'){if(o&&o.by==='b')joined()}
+  else if(kind==='l'&&o&&o.by===other()){
     const fresh=!near();seen=Date.now();if(fresh)hello();
-    if(M.role==='a'&&!M.on){M.on=true;keep();if(sheet==='friend')openMatch();else if($('home').classList.contains('on'))home()}
+    joined();
     if(M.s&&Number.isInteger(o.n)&&o.n<M.s.n)cast('s',M.s);
     if(!g||!g.net||!$('game').classList.contains('on'))return;
     if(Array.isArray(o.dice)&&o.dice.length===2&&o.dice.every(isDie)&&o.n===M.s.n&&g.phase==='bot'&&!g.dice){ // their dice, as they roll them
       const me=run;g.dice=o.dice;rolling=true;draw();live=throwDice(o.dice.map((n,i)=>({n,x:DX(0,2,i),mine:0}))).then(()=>{if(me===run){rolling=false;draw()}})}
     side();
   }}
+// The room fills up: start right away, unless the host is busy with something else. Then ping() tells them.
+function joined(){if(M.role!=='a'||M.on)return;M.on=true;keep();if($('home').classList.contains('on')&&(!sheet||sheet==='friend'))openMatch()}
+function ping(){
+  const on=e=>$(e).classList.contains('on'),s=M&&M.on&&M.s,show=s&&s.n!==hush&&(!s.last||s.turn===M.role)&&!s.over&&!on('home')&&!(on('game')&&g&&g.net);
+  $('ping').hidden=!show;if(show)set('pingt',s.last?_('Your friend moved. Your turn!','Du bist dran!'):_('Your friend is here!','Dein Gegenüber ist da!'));
+}
 const newState=(n,score)=>{let o;do o=[die(),die()];while(o[0]===o[1]);return {n,by:M.role,open:o,turn:o[0]>o[1]?'a':'b',b:BG.START(),last:null,score,over:null}};
 function post(s){M.s=s;keep();cast('s',s)}
 function sendMove(won){
@@ -394,7 +403,7 @@ function sendMove(won){
   if(won)return;g.phase='bot';g.turn='bot';g.dice=null;g.left=[];g.hist=[];save();draw();
 }
 function rematch(){post(newState(M.s.n+1,M.s.score));openMatch()}
-function host(){disconnect();M={role:'a',on:false,code:Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>ABC[n%ABC.length]).join('')};M.s=newState(1,[0,0]);keep();connect();fillSheet()}
+function host(){disconnect();M={role:'a',on:false,code:Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>ABC[n%ABC.length]).join('')};M.s=newState(1,[0,0]);fresh=M.code;keep();connect();fillSheet()}
 function join(){
   const c=$('code').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==6)return $('jmsg').textContent=_('The code has 6 characters.','Der Code hat 6 Zeichen.');
   joinCode='';if(M&&M.code===c)return openMatch();disconnect();M={role:'b',on:true,code:c,s:null};keep();connect();fillSheet();
@@ -403,6 +412,7 @@ function leave(){disconnect();M=null;store.set('match',null);store.set('netg',nu
 // Shows the match as it stands. A move the friend made while this phone was away is played out first.
 async function openMatch(){
   if(!M.s||!M.on)return openSheet('friend');
+  hush=M.s.n;$('ping').hidden=true;
   const s=M.s,sv=store.get('netg',null),me=++run,shown=g&&g.net&&g.dice?g.dice.join():'';if(live){await live;live=null;if(me!==run)return}
   sel=pick=0;busy=rolling=skip=false;drag=null;arrow=[];cache={};cap='';$('throw').innerHTML='';
   const note=g&&g.net&&s.last?g.note:null, mine=s.turn===M.role;
@@ -414,7 +424,7 @@ async function openMatch(){
   save();draw(true);
 }
 function finish2(){g.phase='over';say(_('You won!','Gewonnen!'));draw(true)}
-setInterval(()=>{hello();if(g&&g.net&&$('game').classList.contains('on'))side()},9000);
+setInterval(()=>{hello();ping();if(g&&g.net&&$('game').classList.contains('on'))side()},9000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)links.forEach(l=>l.wake())});
 const invite=()=>_('Play backgammon with me: ','Spiel Backgammon mit mir: ')+`${WEB}#join-${M.code}`;
 async function copyLink(b){let ok=false;try{await navigator.clipboard.writeText(invite());ok=true}catch(e){const t=document.createElement('textarea');t.value=invite();document.body.append(t);t.select();try{ok=document.execCommand('copy')}catch(e){}t.remove()}b.textContent=ok?_('Copied','Kopiert'):_('Type the code instead','Bitte Code eintippen')}
@@ -423,8 +433,8 @@ function friendSheet(){
   if(!M)return `<h2>${_('Play a friend','Zu zweit spielen')}</h2><p>${_('Each of you plays on your own phone. One starts a game, the other joins with its code.','Jeder spielt am eigenen Handy. Einer startet die Partie, der andere tritt mit dem Code bei.')}</p>
     <button class="big" style="margin:18px 0 24px" onclick="host()">${_('Start a game','Partie starten')}</button><label for="code">${_('Got a code?','Hast du einen Code?')}</label><div class="two" style="margin-top:6px"><input id="code" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="big alt" onclick="join()">${_('Join','Beitreten')}</button></div><p id="jmsg" aria-live="polite"></p>`;
   if(!M.s)return `<h2>${_('Looking for the game','Partie wird gesucht')}</h2><div class="code">${M.code}</div><p>${_('It opens as soon as it is found. If this takes long, check the code and ask your friend to open the app.','Sie öffnet sich, sobald sie gefunden ist. Dauert es lange, prüf den Code und lass die andere Person die App öffnen.')}</p><div class="two"><button class="big alt" onclick="leave()">${_('Stop looking','Suche beenden')}</button></div>`;
-  if(!M.on)return `<h2>${_('Invite your friend','Einladen')}</h2><p>${_('Send the link, or read out the code. The game starts when your friend joins.','Schick den Link oder sag den Code durch. Es geht los, sobald jemand beitritt.')}</p><div class="code">${M.code}</div>
-    <div class="two">${navigator.share?`<button class="big" onclick="navigator.share({text:invite()}).catch(()=>{})">${_('Share','Teilen')}</button>`:`<a class="big" href="https://wa.me/?text=${encodeURIComponent(invite())}" target="_blank" rel="noopener">WhatsApp</a>`}<button class="big alt" onclick="copyLink(this)">${_('Copy link','Link kopieren')}</button></div><button class="big alt" style="margin-top:10px" onclick="leave()">${_('Cancel game','Partie abbrechen')}</button>`;
+  if(!M.on)return `<h2>${_('Invite your friend','Einladen')}</h2><p>${_('Send the link, or read out the code. Your room stays open, so you can play solo until someone joins. We will let you know.','Schick den Link oder sag den Code durch. Dein Raum bleibt offen: Du kannst solange solo spielen und bekommst Bescheid, sobald jemand beitritt.')}</p><div class="code">${M.code}</div>
+    <div class="two">${navigator.share?`<button class="big" onclick="navigator.share({text:invite()}).catch(()=>{})">${_('Share','Teilen')}</button>`:`<a class="big" href="https://wa.me/?text=${encodeURIComponent(invite())}" target="_blank" rel="noopener">WhatsApp</a>`}<button class="big alt" onclick="copyLink(this)">${_('Copy link','Link kopieren')}</button></div><div class="two" style="margin-top:10px"><button class="big alt" onclick="leave()">${_('Close room','Raum schließen')}</button><button class="big alt" onclick="shut()">${_('Play solo','Solo spielen')}</button></div>`;
   return `<h2>${_('Leave this match?','Partie verlassen?')}</h2><p>${_('The game with your friend ends and the score is lost.','Eure Partie endet und der Spielstand geht verloren.')}</p><div class="two"><button class="big alt" onclick="leave()">${_('Leave match','Verlassen')}</button><button class="big" onclick="shut()">${_('Keep it','Behalten')}</button></div>`;}
 
 /* ---------- screens ---------- */
@@ -452,7 +462,7 @@ function home(){
   <div class="foes">${L.map((l,i)=>`<button class="foe" onclick="start(${i})" aria-label="${_('New game against','Neue Partie gegen')} ${lvl(i).join('. ')}">${PLANTS[i]}<b>${lvl(i)[0]}</b><small>${stats[i][0]+stats[i][1]?`${stats[i][0]} : ${stats[i][1]}`:''}</small></button>`).join('')}</div>
   <div>${M&&M.on&&M.s?`<div class="links" style="margin:0 0 10px"><button class="big" onclick="openMatch()">${M.s.turn===M.role&&!M.s.over?_('Your turn, friend waits','Du bist dran'):_('Back to your friend','Zurück zur Partie')}</button><button class="tool" aria-label="${_('Leave the match','Partie verlassen')}" onclick="joinCode='';openSheet('friend')"><svg width="24" height="24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`:''}
   ${s?`<button class="big ${M&&M.on&&M.s?'alt':''}" onclick="resume()">${_('Continue against','Weiter gegen')} ${lvl(s.level)[0]}</button>`:''}
-  ${M&&M.on&&M.s?'':`<button class="big alt" style="margin-top:10px" onclick="joinCode='';openSheet('friend')">${M?_('Waiting for your friend','Einladung läuft'):_('Play a friend','Zu zweit spielen')}</button>`}
+  ${M&&M.on&&M.s?'':`<button class="big alt" style="margin-top:10px" onclick="joinCode='';openSheet('friend')">${M?M.role==='a'?_('Your room is open','Dein Raum ist offen'):_('Looking for the game','Partie wird gesucht'):_('Play a friend','Zu zweit spielen')}</button>`}
   <div class="links"><button class="big alt" onclick="go('#tips')">${_('Learn','Lernen')}</button><button class="big alt" onclick="openSheet('settings')">${_('Settings','Einstellungen')}</button></div></div></div>`;
 }
 function resume(){g=store.get('game',null);if(!g)return home();sel=pick=0;busy=rolling=skip=false;drag=null;arrow=[];cache={};cap='';$('throw').innerHTML='';const p=g.phase;
@@ -480,7 +490,7 @@ function fillSheet(){
     ${/iP(hone|ad)/.test(navigator.userAgent)&&!navigator.standalone?`<p style="margin-bottom:16px">${_('<b>Put it on your Home Screen:</b> in Safari, tap Share, then Add to Home Screen.','<b>Auf den Home-Bildschirm:</b> in Safari auf Teilen tippen, dann auf Zum Home-Bildschirm.')}</p>`:''}<button class="big" onclick="shut()">${_('Close','Schließen')}</button>`;
 }
 $('sheet').onclick=e=>{if(e.target===$('sheet'))shut()};
-window.onhashchange=route;window.onresize=fit;
+window.onhashchange=()=>{route();ping()};window.onresize=fit;
 {const s=atob(NET),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);BG.load(new Float32Array(u.buffer))}
 if(location.protocol.startsWith('http')){document.documentElement.classList.add('web');if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
 setLang(cfg.lang);route();connect();
