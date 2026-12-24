@@ -15,14 +15,20 @@ const place=(p,mine,k,n)=>{ // where checker k of n sits
   if(p==='off')return [543,mine?HT-32-k*12.5:32+k*12.5,.3];
   if(p==='bar')return [262,mine?HT/2+52+k*26:HT/2-52-k*26,1];
   const gap=n>FULL()?(LEN-33)/(n-1):38; return [X(p),p<=12?HT-41-k*gap:41+k*gap,1];};
-const tri=p=>{const x=X(p),d=p<=12,y=v=>d?HT-22-v:22+v;return `M${x-19} ${y(0)}L${x-2.2} ${y(LEN-7)}Q${x} ${y(LEN+3)} ${x+2.2} ${y(LEN-7)}L${x+19} ${y(0)}Z`};
+const tri=p=>{const x=X(p),d=p<=12,y=v=>d?HT-22-v:22+v;return `M${x-17} ${y(0)}Q${x-21} ${y(LEN*.2)} ${x-13} ${y(LEN*.5)}T${x} ${y(LEN+4)}Q${x+7} ${y(LEN*.72)} ${x+13} ${y(LEN*.5)}T${x+17} ${y(0)}Z`};
+const rib=p=>{const x=X(p),d=p<=12,y=v=>d?HT-22-v:22+v;let q=`M${x} ${y(0)}V${y(LEN-16)}`;for(let v=16;v<LEN*.72;v+=24){const w=(1-v/LEN)*13;q+=`M${x} ${y(v)}L${x-w} ${y(v+14)}M${x} ${y(v)}L${x+w} ${y(v+14)}`}return q};
 function base(){
-  let s=`<rect x="243.5" y="22" width="37" height="${HT-44}" rx="18.5" fill="var(--tray)"/>`;
+  let vine='',tw=`M262 ${HT-30}`;for(let y=HT-30,k=1;y>60;y-=40,k=-k){tw+=`Q${262+k*16} ${y-20} 262 ${y-40}`;const a=262+k*8,b=y-20;vine+=`M${a} ${b}q${k*-3} ${-15} ${k*-15} ${-15}q${k*1} ${14} ${k*15} 15z`}
+  let s=`<rect x="243.5" y="22" width="37" height="${HT-44}" rx="18.5" fill="var(--tray)"/><path d="${tw}" fill="none" stroke="#6ba35f" stroke-width="2.5" stroke-linecap="round"/><path d="${vine}" fill="#6ba35f"/>`;
   for(const y of [22,HT/2+8])s+=`<rect x="526" y="${y}" width="34" height="${HT/2-30}" rx="17" fill="var(--tray)"/>`;
   for(let p=1;p<25;p++){const x=X(p),d=p<=12;
-    s+=`<path d="${tri(p)}" fill="var(--p${p%2?'2b':1})"/><text x="${x}" y="${d?HT-6:15}" text-anchor="middle" font-size="12.5" fill="var(--dim)">${p}</text>`;}
+    s+=`<path d="${tri(p)}" fill="var(--p${p%2?'2b':1})"/><path d="${rib(p)}" fill="none" stroke="${p%2?'#b9d49a':'#4a8348'}" stroke-width="1.5" stroke-linecap="round"/><text x="${x}" y="${d?HT-6:15}" text-anchor="middle" font-size="14.5" fill="var(--dim)">${p}</text>`;}
   return s;}
-const disc=mine=>`<circle cy="3" r="18" fill="var(--${mine?'youlow':'botlow'})"/><circle r="18" fill="var(--${mine?'you':'ink'})"/>${mine?'<circle r="8.5" fill="none" stroke="#fff" stroke-width="4"/>':'<circle r="4.5" fill="var(--field)"/>'}`;
+// n petals of length l and half-width w around the middle, as one path
+const petals=(n,l,w,off=0)=>Array.from({length:n},(_,i)=>{const a=(i+off)*2*Math.PI/n,c=Math.cos(a),q=Math.sin(a),p=(u,v)=>(u*c-v*q).toFixed(1)+' '+(u*q+v*c).toFixed(1);return `M0 0C${p(l*.35,-w*1.3)} ${p(l,-w*1.2)} ${p(l,0)}C${p(l,w*1.2)} ${p(l*.35,w*1.3)} 0 0`}).join('');
+const ROSE=petals(10,15.5,3.6), CORE=petals(10,9.5,2.4,.5), VIOLET=petals(5,15.5,7,.75);
+const disc=mine=>mine?`<circle cy="3" r="18" fill="var(--youlow)"/><circle r="18" fill="var(--you)"/><path d="${ROSE}" fill="var(--youpet)"/><path d="${CORE}" fill="var(--white)"/><circle r="3.6" fill="var(--youlow)"/>`
+  :`<circle cy="3" r="18" fill="var(--botlow)"/><circle r="18" fill="var(--bot)"/><path d="${VIOLET}" fill="var(--botpet)"/><circle r="4.2" fill="var(--botlow)"/><circle r="2.4" fill="#ffc94d"/>`;
 const where=(b,mine)=>{const v=mine?b:BG.flip(b),l=[];for(let i=1;i<26;i++)for(let k=0;k<v[i];k++)l.push(i===25?'bar':mine?i:25-i);while(l.length<15)l.push('off');return l};
 function layout(list,mine){const n={},k={};list.forEach(p=>n[p]=(n[p]||0)+1);return list.map(p=>{k[p]=(k[p]||0)+1;return {p,at:place(p,mine,k[p]-1,n[p])}})}
 const arrows=segs=>segs.map(([f,t,,bot])=>{ // bot moves come in the bot's own numbering
@@ -37,7 +43,7 @@ function still(b,segs=[]){
   let s='';for(const m of [1,0])for(const c of layout(where(b,m),m))s+=`<g transform="translate(${c.at[0]} ${c.at[1]}) scale(${c.at[2]<1?.85:1} ${c.at[2]})">${disc(m)}</g>`;
   s=`<div class="dia"><svg viewBox="0 0 564 500" role="img" aria-label="${_('Board diagram','Brettstellung')}">${base()}${s}${arrows(segs)}</svg></div>`;setHT(h);return s;}
 const PIP={1:[[0,0]],2:[[-1,-1],[1,1]],3:[[-1,-1],[0,0],[1,1]],4:[[-1,-1],[1,1],[-1,1],[1,-1]],5:[[-1,-1],[1,1],[-1,1],[1,-1],[0,0]],6:[[-1,-1],[1,1],[-1,1],[1,-1],[-1,0],[1,0]]};
-const face=(n,mine)=>`<rect x="-19" y="-19" width="38" height="38" rx="9" fill="var(--${mine?'you':'ink'})"/>${PIP[n].map(q=>`<circle cx="${q[0]*10}" cy="${q[1]*10}" r="4" fill="${mine?'var(--ink)':'#fff'}"/>`).join('')}`;
+const face=(n,mine)=>`<rect x="-19" y="-19" width="38" height="38" rx="9" fill="var(--${mine?'you':'bot'})"/>${PIP[n].map(q=>`<circle cx="${q[0]*10}" cy="${q[1]*10}" r="4" fill="${mine?'var(--ink)':'#fff'}"/>`).join('')}`;
 
 const svg=$('board');
 svg.innerHTML='<g id="base"></g><g id="hi"></g><g id="dice"></g><g id="cks"></g><g id="cnt" pointer-events="none"></g><g id="arr" pointer-events="none"></g><g id="hit"></g>';
@@ -49,6 +55,27 @@ function fit(){ // stretch the board to the space between the two bars
   let s='';for(let p=0;p<=25;p++){const [x,y,w]=p===0?[524,HT/2,40]:p===25?[242,20,40]:[X(p)-20,p<=12?HT/2+18:0,40];
     s+=`<rect data-p="${p}" role="button" aria-label="${p===0?_('Bear off','Auswürfeln'):p===25?'Bar':_('Point ','Punkt ')+p}" x="${x}" y="${y}" width="${w}" height="${p===25?HT-40:HT/2-18}" fill="transparent"/>`;}
   $('hit').innerHTML=s;if(g)draw(true);}
+
+const PLANTS=(()=>{
+  const D='#1f5b3a',M='#35824a',G='#77b255',T='#5b2a6b',O='var(--you)';
+  const leaf=(x,y,a,l,c=M)=>`<path transform="translate(${x} ${y}) rotate(${a})" d="M0 0C${l*.2} ${-l*.42} ${l*.75} ${-l*.38} ${l} 0C${l*.75} ${l*.38} ${l*.2} ${l*.42} 0 0Z" fill="${c}"/><path transform="translate(${x} ${y}) rotate(${a})" d="M0 0H${l*.8}" stroke="${G}" stroke-width="1.6"/>`;
+  const stem=(d,w=4,c=D)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+  const crown=(x,y,k,c)=>`<path transform="translate(${x} ${y}) scale(${k})" d="M-30 14a13 13 0 0 1-3-24a14 14 0 0 1 14-20a16 16 0 0 1 29-5a14 14 0 0 1 21 15a13 13 0 0 1 2 25a13 13 0 0 1-19 13a15 15 0 0 1-26 2a13 13 0 0 1-18-6Z" fill="${c}"/>`;
+  const acorn=(x,y)=>`<ellipse cx="${x}" cy="${y+3}" rx="3.4" ry="5" fill="${O}"/><path d="M${x-4.500} ${y}q4.500-6 9 0Z" fill="${T}"/>`;
+  const bloom=(x,y,k,m)=>`<path transform="translate(${x} ${y}) scale(${k})" d="${m?ROSE:VIOLET}" fill="var(--${m?'you':'bot'})"/><circle cx="${x}" cy="${y}" r="${3*k}" fill="#ffe08a"/>`;
+  const art=[
+    stem('M50 146C49 132 52 122 50 108')+leaf(50,109,-28,27)+leaf(50,109,208,27),
+    stem('M50 146C47 118 54 92 50 62')+leaf(50,126,-22,26)+leaf(50,120,200,26)+leaf(51,101,-30,24)+leaf(51,96,212,24)+leaf(50,78,-42,20)+leaf(50,76,222,20)+leaf(50,64,-90,18),
+    `<path d="M41 148C46 128 45 112 44 92H57C55 112 55 128 61 148Z" fill="${T}"/>`+stem('M47 104L33 88M54 100L68 84',5,T)+crown(50,68,1.2,M)+crown(46,60,.72,G)+acorn(28,72)+acorn(52,84)+acorn(72,66)+acorn(50,46),
+    `<path d="M14 148V84h7v64ZM76 148V78h8v70ZM43 148C46 120 46 100 45 80H57C56 100 56 120 60 148Z" fill="${T}"/>`+crown(19,76,.78,D)+crown(81,72,.8,D)+crown(50,56,1.02,M)+crown(31,98,.55,G)+crown(70,102,.55,G)+crown(47,48,.5,G)+stem('M66 62C74 84 62 100 69 126',2.500,D)+leaf(69,84,20,11,D)+leaf(66,102,170,11,D)+bloom(28,136,.6,0)+bloom(76,138,.6,1)+acorn(50,74)];
+  return art.map((a,i)=>`<svg viewBox="0 0 100 160" aria-hidden="true"><path d="M2 160V62C2 32 30 14 50 2C70 14 98 32 98 62V160Z" fill="${i%2?'var(--p2b)':'var(--plate)'}" stroke="none"/>${a}<path d="M3.500 158.500V148Q28 138 50 146T96.500 146V158.500Z" fill="${M}"/><path d="M2 159V62C2 32 30 14 50 2C70 14 98 32 98 62V159Z" fill="none" stroke="${D}" stroke-width="3"/></svg>`)})();
+// Illuminated initial, as at the start of a manuscript
+const INITIAL=(()=>{const lf=(x,y,a,k=1)=>`<path transform="translate(${x} ${y}) rotate(${a}) scale(${k})" d="M0 0C3-8 13-8 18 0C13 7 4 7 0 0Z"/>`;
+  return `<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" fill="var(--bot)"/><rect x="5" y="5" width="110" height="110" rx="3" fill="none" stroke="var(--you)" stroke-width="2.500"/>
+  <g fill="none" stroke="#77b255" stroke-width="2.600" stroke-linecap="round"><path d="M12 108C10 84 26 82 24 62S8 40 18 24S42 14 40 26S26 32 27 24"/><path d="M108 108C110 86 96 80 98 60S112 38 102 24S78 14 80 26S94 32 93 24"/><path d="M12 108C34 102 44 112 60 106S88 102 108 108"/></g>
+  <g fill="#77b255">${lf(22,76,-150)}${lf(23,56,-20,.8)}${lf(15,38,-200,.6)}${lf(98,74,-30)}${lf(97,54,200,.8)}${lf(105,38,20,.6)}${lf(40,106,-70,.7)}${lf(80,105,-110,.7)}</g>
+  <text x="60" y="93" text-anchor="middle" font-family="Gotisch" font-weight="800" font-size="104" fill="var(--white)">W</text>
+  ${[[17,102,1],[103,102,0],[31,24,0],[89,24,1]].map(([x,y,m])=>`<g transform="translate(${x} ${y}) scale(.52)"><path d="${m?ROSE:VIOLET}" fill="var(--${m?'you':'botpet'})"/><circle r="4" fill="#ffe08a"/></g>`).join('')}</svg>`})();
 
 /* ---------- words ---------- */
 // Join one checker's consecutive steps: [[13,6],[7,1]] -> [[13,6]] ; remembers hits.
@@ -104,7 +131,7 @@ function throwDice(ds){
   return wait(T(900+(ds.length-1)*130)+30).then(()=>{L.innerHTML=''});}
 const DX=(mine,n,i)=>(mine?402:122)+(i-(n-1)/2)*46;
 function confetti(){const L=$('throw'),r=$('game').getBoundingClientRect(),o=$('bw').getBoundingClientRect();L.style.cssText=`left:${r.left-o.left}px;top:${r.top-o.top}px`;L.innerHTML='';
-  for(let i=0;i<46;i++){const e=document.createElement('u'),x=Math.random()*r.width;e.style.background=['var(--you)','var(--white)','var(--p1)','var(--you)'][i%4];L.append(e);
+  for(let i=0;i<46;i++){const e=document.createElement('u'),x=Math.random()*r.width;e.style.background=['var(--you)','var(--white)','var(--botpet)','var(--youpet)'][i%4];L.append(e);
     e.animate([{transform:`translate(${x}px,-30px) rotateX(0)`},{transform:`translate(${x+(Math.random()-.5)*160}px,${r.height+40}px) rotateX(${700+Math.random()*900}deg)`}],{duration:1900+Math.random()*1500,delay:Math.random()*700,easing:'cubic-bezier(.3,.2,.7,1)',fill:'both'})}
   setTimeout(()=>{L.innerHTML=''},4300)}
 
@@ -147,7 +174,7 @@ function sync(quick){
 
 function draw(quick){
   const ms=sync(quick),b=g.b;
-  let c='';for(let p=1;p<26;p++)for(const m of [0,1]){const v=(m?b:BG.flip(b))[p],lim=p===25?2:FULL();if(v>lim){const at=place(p===25?'bar':m?p:25-p,m,v-1,v);c+=`<circle cx="${at[0]}" cy="${at[1]}" r="12" fill="var(--${m?'you':'ink'})"/><text x="${at[0]}" y="${at[1]+5.5}" text-anchor="middle" font-size="16" font-weight="750" fill="${m?'var(--ink)':'#fff'}">${v}</text>`}}
+  let c='';for(let p=1;p<26;p++)for(const m of [0,1]){const v=(m?b:BG.flip(b))[p],lim=p===25?2:FULL();if(v>lim){const at=place(p===25?'bar':m?p:25-p,m,v-1,v);c+=`<circle cx="${at[0]}" cy="${at[1]}" r="12" fill="var(--${m?'you':'bot'})"/><text x="${at[0]}" y="${at[1]+5.5}" text-anchor="middle" font-size="16" font-weight="750" fill="${m?'var(--ink)':'#fff'}">${v}</text>`}}
   if($('cnt').src!==c){$('cnt').src=c;$('cnt').innerHTML=c;if(ms)$('cnt').animate([{opacity:0},{opacity:0},{opacity:1}],{duration:ms+120})}
   const ring=(p,m,w,cl='')=>{const t=topOf(p,m);return t?`<circle class="${cl}" cx="${t.at[0]}" cy="${t.at[1]}" r="19.5" fill="none" stroke="var(--white)" stroke-width="${w}"/>`:''};
   const ghost=t=>{if(!t)return `<rect class="pulse" x="526" y="${HT/2+8}" width="34" height="${HT/2-30}" rx="17" fill="var(--you)" fill-opacity=".5"/>`;
@@ -192,7 +219,7 @@ function side(){
   else if(ph==='over')bt=go(_('Play again','Nochmal spielen'),'again');
   else bt=tool(UNDO,_('Undo','Rückgängig'),'undo',!moving||!g.hist.length||busy)+(g.net?'':tool(BULB,_('Hint','Tipp'),'hint',!moving||g.hist.length||busy))+go(moving?_('Done','Fertig'):ph==='open'?_('Who starts?','Wer beginnt?'):foe()+_(' plays',' spielt'),'done',!moving||busy||BG.legalSteps(g.b,g.left).length);
   $('plate').className=ph==='bot'||(busy&&g.turn==='bot')?'bot':ph==='open'||ph==='over'?'both':'';
-  set('bname',foe());set('bpip',BG.pips(BG.flip(g.b))+' pips'+(g.net&&!near()?_(', away',', nicht da'):''));set('mpip',BG.pips(g.b)+' pips');
+  set('bname',foe());set('bface',g.net?'':PLANTS[g.level]);set('bpip',BG.pips(BG.flip(g.b))+' pips'+(g.net&&!near()?_(', away',', nicht da'):''));set('mpip',BG.pips(g.b)+' pips');
   $('cap').className=ph==='over'?'c':g.turn==='bot'?'r':'l'; // the half without dice
   if(set('cap',ph==='roll'&&!busy?'':cap)&&cap)$('cap').animate([{opacity:0},{opacity:1}],200);
   set('chip',g.note&&(cfg.coach||g.pos!==undefined)?g.note.word:'');set('btns',bt);
@@ -420,9 +447,9 @@ function route(){
 const words=i=>_(LESSONS,LESSONS_DE)[i];
 const lesson=i=>{const l=LESSONS[i],b=Array(26).fill(0);for(const k in l.pos)b[k]=l.pos[k];return {b,dice:l.dice}};
 function home(){
-  const s=store.get('game',null),d=`<svg viewBox="-19 -19 38 41">${disc(0)}</svg>`;
-  $('home').innerHTML=`<div class="wrap"><button id="lang" lang="${_('de','en')}" onclick="setLang(_('de','en'))">${_('Deutsch','English')}</button><h1 aria-label="Wurfzabel">Wurf<br>zabel</h1>
-  <div class="foes">${L.map((l,i)=>`<button class="foe" onclick="start(${i})" aria-label="${_('New game against','Neue Partie gegen')} ${lvl(i).join('. ')}"><span class="slot">${d.repeat(i+1)}</span><b>${lvl(i)[0]}</b><small>${stats[i][0]+stats[i][1]?`${stats[i][0]} : ${stats[i][1]}`:''}</small></button>`).join('')}</div>
+  const s=store.get('game',null);
+  $('home').innerHTML=`<div class="wrap"><button id="lang" lang="${_('de','en')}" onclick="setLang(_('de','en'))">${_('Deutsch','English')}</button><h1 aria-label="Wurfzabel">${INITIAL}<span aria-hidden="true">urfzabel</span></h1>
+  <div class="foes">${L.map((l,i)=>`<button class="foe" onclick="start(${i})" aria-label="${_('New game against','Neue Partie gegen')} ${lvl(i).join('. ')}">${PLANTS[i]}<b>${lvl(i)[0]}</b><small>${stats[i][0]+stats[i][1]?`${stats[i][0]} : ${stats[i][1]}`:''}</small></button>`).join('')}</div>
   <div>${M&&M.on&&M.s?`<div class="links" style="margin:0 0 10px"><button class="big" onclick="openMatch()">${M.s.turn===M.role&&!M.s.over?_('Your turn, friend waits','Du bist dran'):_('Back to your friend','Zurück zur Partie')}</button><button class="tool" aria-label="${_('Leave the match','Partie verlassen')}" onclick="joinCode='';openSheet('friend')"><svg width="24" height="24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`:''}
   ${s?`<button class="big ${M&&M.on&&M.s?'alt':''}" onclick="resume()">${_('Continue against','Weiter gegen')} ${lvl(s.level)[0]}</button>`:''}
   ${M&&M.on&&M.s?'':`<button class="big alt" style="margin-top:10px" onclick="joinCode='';openSheet('friend')">${M?_('Waiting for your friend','Einladung läuft'):_('Play a friend','Zu zweit spielen')}</button>`}

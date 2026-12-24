@@ -1,7 +1,7 @@
 // German text for LESSONS, same order. Positions and dice live in lessons.js only.
 const LESSONS_DE=[
 {t:'So funktioniert das Spiel',s:'Die Regeln in zwei Minuten',h:`
-<p>Du spielst Orange. Deine Steine laufen von Punkt 24 hinunter in dein Heimfeld, die Punkte 6 bis 1 unten rechts. Dunkel läuft in die Gegenrichtung.</p>
+<p>Du spielst Orange. Deine Steine laufen von Punkt 24 hinunter in dein Heimfeld, die Punkte 6 bis 1 unten rechts. Lila läuft in die Gegenrichtung.</p>
 <ul><li><b>Jeder Würfel ist ein Zug.</b> Bei 6-3 ziehst du einen Stein 6 und einen anderen 3 Felder weit, oder einen Stein beides. Ein Pasch wird viermal gespielt. Wenn es geht, musst du beide Zahlen nutzen.</li>
 <li><b>Zwei oder mehr Steine besetzen einen Punkt.</b> Die andere Seite darf dort nicht landen.</li>
 <li><b>Ein einzelner Stein heißt Blot.</b> Wird er geschlagen, kommt er auf die Bar in der Mitte und fängt ganz hinten wieder an. Wer einen Stein auf der Bar hat, muss ihn erst zurück ins Spiel bringen.</li>
@@ -29,11 +29,11 @@ const LESSONS_DE=[
 <ul><li><b>Sechs oder näher</b> ist ein direkter Schuss: Etwa ein Drittel bis die Hälfte aller Würfe trifft.</li>
 <li><b>Ab sieben</b> braucht es beide Würfel: höchstens 1 von 6 Würfen.</li>
 <li>Musst du in Reichweite stehen, ist näher sicherer.</li></ul>
-<p>Im Bild steht dein Blot auf Punkt 3 zwei Felder vor den dunklen Steinen auf deinem Punkt 1. Rund 12 Würfe treffen ihn also.</p>
+<p>Im Bild steht dein Blot auf Punkt 3 zwei Felder vor den lila Steinen auf deinem Punkt 1. Rund 12 Würfe treffen ihn also.</p>
 <p>Am meisten schmerzt ein Treffer auf deiner eigenen Seite, denn dieser Stein ist schon weit gelaufen. Ein Blot tief im Heimfeld des Bots verliert fast nichts.</p>`},
 {t:'Schlagen, wenn es wehtut',s:'Der Gegenseite einen halben Wurf nehmen',h:`
 <p>Ein Treffer bewirkt zweierlei: Ein Stein muss zurück, und die andere Seite verbraucht einen Teil ihres nächsten Wurfs, um von der Bar hereinzukommen. Diesen verlorenen halben Wurf nennt man Tempo.</p>
-<p>Hier hat Dunkel einen Blot auf den eigenen 5er-Punkt gestellt (deine 20) und will ihn im nächsten Zug decken. Mit 4-2 könntest du per 8/4 6/4 einen schönen Heimpunkt besetzen, aber Schlagen ist stärker. Es durchkreuzt den Plan, bevor er aufgeht.</p>
+<p>Hier hat Lila einen Blot auf den eigenen 5er-Punkt gestellt (deine 20) und will ihn im nächsten Zug decken. Mit 4-2 könntest du per 8/4 6/4 einen schönen Heimpunkt besetzen, aber Schlagen ist stärker. Es durchkreuzt den Plan, bevor er aufgeht.</p>
 <p>Faustregel: Wenn du zwischen zwei Zügen schwankst, sieh dir zuerst den an, der schlägt.</p>`},
 {t:'Bau eine Mauer',s:'Sechs am Stück kann niemand überspringen',h:`
 <p>Besetzte Punkte nebeneinander heißen Prime. Der weiteste einzelne Schritt ist eine 6. Hinter sechs Punkten am Stück sitzt ein Stein also fest, bis du aufmachst. Schon vier oder fünf am Stück sind schmerzhaft.</p>
@@ -43,7 +43,7 @@ const LESSONS_DE=[
 <p>Im Bild hältst du fünf am Stück, 4 bis 8. Schaffst du den letzten?</p>`},
 {t:'Hol dir einen Anker',s:'Deine Lebensversicherung',h:`
 <p>Zwei Steine auf demselben Punkt im Heimfeld des Bots sind ein Anker. Von der Bar kannst du immer dort landen, also kann dich niemand aussperren, und du darfst anderswo mehr riskieren.</p>
-<p>Am besten ist Punkt 20, der 5er-Punkt von Dunkel. Auch 21 und 18 sind gut. Die 24, wo du anfängst, ist am schwächsten.</p>
+<p>Am besten ist Punkt 20, der 5er-Punkt von Lila. Auch 21 und 18 sind gut. Die 24, wo du anfängst, ist am schwächsten.</p>
 <p>Beweg deine hinteren Steine früh. Stehen die Blockaden des Bots erst einmal, ist es zu spät.</p>`},
 {t:'Nicht stapeln',s:'Freie Steine gehören verteilt',h:`
 <p>Sieben Steine auf einem Punkt leisten so viel wie zwei. Ideal sind drei auf deinen wichtigen Punkten: zwei halten ihn, einer ist frei für den nächsten.</p>

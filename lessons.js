@@ -2,7 +2,7 @@
 const START_POS={24:2,13:5,8:3,6:5,1:-2,12:-5,17:-3,19:-5};
 const LESSONS=[
 {t:'How the game works',s:'The rules in two minutes',pos:START_POS,show:[[24,14],[13,6]],h:`
-<p>You are orange. Your checkers travel from the 24 point down to your home board, points 6 to 1 at the bottom right. Dark goes the other way.</p>
+<p>You are orange. Your checkers travel from the 24 point down to your home board, points 6 to 1 at the bottom right. Purple goes the other way.</p>
 <ul><li><b>Each die is one move.</b> With 6-3 you move one checker 6 and another 3, or one checker both. Doubles are played four times. You must use both numbers whenever you can.</li>
 <li><b>Two or more checkers make a point.</b> The other side cannot land there.</li>
 <li><b>A single checker is a blot.</b> If it gets hit it goes to the bar in the middle and starts again from the far end. Nobody on the bar may move anything else until they are back in.</li>
@@ -30,11 +30,11 @@ const LESSONS=[
 <ul><li><b>Six or closer</b> is a direct shot: roughly a third to a half of all rolls hit.</li>
 <li><b>Seven or more</b> needs both dice: at most 1 in 6.</li>
 <li>If you must be within six, closer is safer.</li></ul>
-<p>In the diagram your blot on the 3 point is two away from the dark checkers on your 1 point, so about 12 rolls hit it.</p>
+<p>In the diagram your blot on the 3 point is two away from the purple checkers on your 1 point, so about 12 rolls hit it.</p>
 <p>Being hit early in the game on your own side of the board hurts most, because that checker has already travelled far. A blot deep in the bot's home loses almost nothing.</p>`},
 {t:'Hit when it hurts',s:'Taking away half a roll',pos:{24:2,13:5,8:3,6:5,19:-4,20:-1,17:-3,12:-4,14:-1,1:-2},show:[[24,20]],dice:[4,2],h:`
 <p>A hit does two things. It sends a checker back, and the other side has to spend part of its next roll coming in from the bar. That lost half-roll is called tempo.</p>
-<p>Here dark has put a blot on its own 5 point (your 20) and wants to cover it next turn. Your 4-2 could make a nice home point with 8/4 6/4, but hitting is stronger. It breaks up dark's plan before it happens.</p>
+<p>Here purple has put a blot on its own 5 point (your 20) and wants to cover it next turn. Your 4-2 could make a nice home point with 8/4 6/4, but hitting is stronger. It breaks up purple's plan before it happens.</p>
 <p>Rule of thumb: when you cannot decide between two moves, look at the one that hits first.</p>`},
 {t:'Build a wall',s:'Six in a row cannot be jumped',pos:{4:2,5:2,6:2,7:2,8:2,10:1,13:4,3:-2,12:-3,17:-3,19:-4,20:-3},dice:[4,1],h:`
 <p>Points next to each other form a prime. The longest single step is a 6, so a checker behind six points in a row is stuck until you open up. Four or five in a row is already painful.</p>
@@ -44,7 +44,7 @@ const LESSONS=[
 <p>In the diagram you hold five in a row, 4 to 8. Can you finish the job?</p>`},
 {t:'Get an anchor',s:'Your insurance policy',pos:{24:1,21:1,13:5,8:3,6:5,19:-4,17:-3,12:-4,15:-1,14:-1,1:-2},dice:[4,1],h:`
 <p>Two checkers on the same point in the bot's home are an anchor. You always have a place to land from the bar, so you can never be shut out, and you can take more risks elsewhere.</p>
-<p>The best is the 20 point, dark's own 5 point. The 21 and the 18 are good too. The 24, where you start, is the weakest.</p>
+<p>The best is the 20 point, purple's own 5 point. The 21 and the 18 are good too. The 24, where you start, is the weakest.</p>
 <p>Move your back checkers early. Once the bot has built its blocks it is too late.</p>`},
 {t:'Do not stack',s:'Spare checkers want to be spread out',pos:{24:2,13:3,8:3,6:7,1:-2,12:-5,17:-3,19:-5},h:`
 <p>Seven checkers on one point do the work of two. Try to have three on your important points: two to hold it, one spare to make the next.</p>
