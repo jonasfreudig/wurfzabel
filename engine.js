@@ -109,9 +109,9 @@ function rank(b, d1, d2, deep) {
 }
 const LEVELS=[
   {name:'Seedling', noise:0.38, text:'Knows the rules and wanders about. Good for your first games.'},
-  {name:'Sapling', noise:0.2, text:'Plays sensibly but slips up often.'},
-  {name:'Oak', noise:0.05, text:'Solid. Punishes loose blots.'},
-  {name:'Old Growth', noise:0, deep:true, text:'Plays its best move and looks a roll ahead.'}];
+  {name:'Bud', noise:0.2, text:'Plays sensibly but slips up often.'},
+  {name:'Blossom', noise:0.05, text:'Solid. Punishes loose blots.'},
+  {name:'Meadow', noise:0, deep:true, text:'Plays its best move and looks a roll ahead.'}];
 function botPlay(b, d1, d2, level, rnd=Math.random) {
   const L=LEVELS[level], l=rank(b,d1,d2,L.deep);
   if (!L.noise) return l[0];

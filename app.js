@@ -3,7 +3,7 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e)
 let cfg={lang:'de',coach:true,arrows:false,speed:'Normal',...store.get('cfg',{})}, stats=store.get('stats',L.map(()=>[0,0]));
 // Every text sits next to its translation: _('English','Deutsch').
 const _=(en,de)=>cfg.lang==='en'?en:de;
-const lvl=i=>_([L[i].name,L[i].text],[['Keimling','Kennt die Regeln und irrt umher. Gut für deine ersten Partien.'],['Setzling','Spielt vernünftig, patzt aber oft.'],['Eiche','Solide. Bestraft offene Blots.'],['Urwald','Spielt den besten Zug und denkt einen Wurf voraus.']][i]);
+const lvl=i=>_([L[i].name,L[i].text],[['Keimling','Kennt die Regeln und irrt umher. Gut für deine ersten Partien.'],['Knospe','Spielt vernünftig, patzt aber oft.'],['Blüte','Solide. Bestraft offene Blots.'],['Wiese','Spielt den besten Zug und denkt einen Wurf voraus.']][i]);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const die=()=>{const a=new Uint8Array(1);do crypto.getRandomValues(a);while(a[0]>=252);return 1+a[0]%6};
 
@@ -57,17 +57,17 @@ function fit(){ // stretch the board to the space between the two bars
   $('hit').innerHTML=s;if(g)draw(true);}
 
 const PLANTS=(()=>{
-  const D='#1f5b3a',M='#35824a',G='#77b255',T='#5b2a6b',O='var(--you)';
+  const D='#1f5b3a',M='#35824a',G='#77b255',P='var(--bot)',Q='var(--botpet)';
   const leaf=(x,y,a,l,c=M)=>`<path transform="translate(${x} ${y}) rotate(${a})" d="M0 0C${l*.2} ${-l*.42} ${l*.75} ${-l*.38} ${l} 0C${l*.75} ${l*.38} ${l*.2} ${l*.42} 0 0Z" fill="${c}"/><path transform="translate(${x} ${y}) rotate(${a})" d="M0 0H${l*.8}" stroke="${G}" stroke-width="1.6"/>`;
   const stem=(d,w=4,c=D)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
-  const crown=(x,y,k,c)=>`<path transform="translate(${x} ${y}) scale(${k})" d="M-30 14a13 13 0 0 1-3-24a14 14 0 0 1 14-20a16 16 0 0 1 29-5a14 14 0 0 1 21 15a13 13 0 0 1 2 25a13 13 0 0 1-19 13a15 15 0 0 1-26 2a13 13 0 0 1-18-6Z" fill="${c}"/>`;
-  const acorn=(x,y)=>`<ellipse cx="${x}" cy="${y+3}" rx="3.4" ry="5" fill="${O}"/><path d="M${x-4.500} ${y}q4.500-6 9 0Z" fill="${T}"/>`;
-  const bloom=(x,y,k,m)=>`<path transform="translate(${x} ${y}) scale(${k})" d="${m?ROSE:VIOLET}" fill="var(--${m?'you':'bot'})"/><circle cx="${x}" cy="${y}" r="${3*k}" fill="#ffe08a"/>`;
+  const bloom=(x,y,k,m)=>`<path transform="translate(${x} ${y}) scale(${k})" d="${m?ROSE:VIOLET}" fill="var(--${['bot','you','white'][m]})"/><circle cx="${x}" cy="${y}" r="${3*k}" fill="#ffc94d"/>`;
   const art=[
     stem('M50 146C49 132 52 122 50 108')+leaf(50,109,-28,27)+leaf(50,109,208,27),
-    stem('M50 146C47 118 54 92 50 62')+leaf(50,126,-22,26)+leaf(50,120,200,26)+leaf(51,101,-30,24)+leaf(51,96,212,24)+leaf(50,78,-42,20)+leaf(50,76,222,20)+leaf(50,64,-90,18),
-    `<path d="M41 148C46 128 45 112 44 92H57C55 112 55 128 61 148Z" fill="${T}"/>`+stem('M47 104L33 88M54 100L68 84',5,T)+crown(50,68,1.2,M)+crown(46,60,.72,G)+acorn(28,72)+acorn(52,84)+acorn(72,66)+acorn(50,46),
-    `<path d="M14 148V84h7v64ZM76 148V78h8v70ZM43 148C46 120 46 100 45 80H57C56 100 56 120 60 148Z" fill="${T}"/>`+crown(19,76,.78,D)+crown(81,72,.8,D)+crown(50,56,1.02,M)+crown(31,98,.55,G)+crown(70,102,.55,G)+crown(47,48,.5,G)+stem('M66 62C74 84 62 100 69 126',2.500,D)+leaf(69,84,20,11,D)+leaf(66,102,170,11,D)+bloom(28,136,.6,0)+bloom(76,138,.6,1)+acorn(50,74)];
+    stem('M50 146C47 122 54 98 50 70')+leaf(50,132,-32,30)+leaf(50,124,212,30)+leaf(51,102,-38,20)+leaf(51,98,218,20)
+      +`<path d="M50 30C38 42 35 58 41 70H59C65 58 62 42 50 30Z" fill="${P}"/><path d="M50 30C44 44 44 58 47 70H53C56 58 56 44 50 30Z" fill="${Q}"/><path d="M50 80C38 80 34 68 36 55C42 58 46 63 50 70C54 63 58 58 64 55C66 68 62 80 50 80Z" fill="${M}"/>`,
+    stem('M50 146C47 122 54 98 50 62')+leaf(50,136,-32,32)+leaf(50,128,212,32)+leaf(51,108,-40,20)+bloom(50,60,2.35,0)+`<path transform="translate(50 60)" d="${petals(5,15,5,.25)}" fill="${Q}"/><circle cx="50" cy="60" r="6.5" fill="var(--botlow)"/><circle cx="50" cy="60" r="4" fill="#ffc94d"/>`,
+    [[12,92],[22,112],[36,84],[62,96],[78,82],[90,108]].map(([x,y],i)=>stem(`M${x+(i%2?5:-3)} 150Q${x} 125 ${x} ${y}`,2.200,G)).join('')
+      +[[20,70,1.050,0],[50,42,1.300,1],[80,60,1.100,0],[34,96,.9,1],[65,86,1,2],[14,112,.75,2],[86,102,.85,1],[50,120,.85,0],[28,130,.65,1],[74,130,.7,0]].map(([x,y,k,m],i)=>stem(`M${x+(i%2?4:-4)} 152Q${x+(i%2?-4:4)} ${(y+152)/2} ${x} ${y}`,2.800)+(y<100?leaf(x,y+34,i%2?-35:215,13*k):'')+bloom(x,y,k,m)).join('')];
   return art.map((a,i)=>`<svg viewBox="0 0 100 160" aria-hidden="true"><path d="M2 160V62C2 32 30 14 50 2C70 14 98 32 98 62V160Z" fill="${i%2?'var(--p2b)':'var(--plate)'}" stroke="none"/>${a}<path d="M3.500 158.500V148Q28 138 50 146T96.500 146V158.500Z" fill="${M}"/><path d="M2 159V62C2 32 30 14 50 2C70 14 98 32 98 62V159Z" fill="none" stroke="${D}" stroke-width="3"/></svg>`)})();
 // Illuminated initial, as at the start of a manuscript
 const INITIAL=(()=>{const lf=(x,y,a,k=1)=>`<path transform="translate(${x} ${y}) rotate(${a}) scale(${k})" d="M0 0C3-8 13-8 18 0C13 7 4 7 0 0Z"/>`;
