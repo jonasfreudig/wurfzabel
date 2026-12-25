@@ -127,6 +127,23 @@ function shots(b) {
   return n;
 }
 const contact = b => { let me=0, them=0; for (let i=1;i<26;i++) { if (b[i]>0) me=i; if (b[25-i]<0) them=i; } return me+them>25; };
-const api={START,flip,count,pips,step,plays,legalSteps,load,evaluate,equity,after,afterDeep,rank,botPlay,LEVELS,shots,contact,won};
+// Is the race as good as over? Plays it out many times; 1 = the player on roll always wins, -1 = always loses, 0 = open.
+function decided(b, tries=150, rnd=Math.random) {
+  if (contact(b)) return 0;
+  const d=()=>1+Math.floor(rnd()*6); let res=0;
+  for (let k=0;k<tries;k++) {
+    let c=b, side=1;
+    for (;;) {
+      let best=null, bv=1e9;
+      for (const p of plays(c,d(),d())) { const v=count(p.b)*100+pips(p.b); if (v<bv) { bv=v; best=p.b; } }
+      if (won(best)) break;
+      c=flip(best); side=-side;
+    }
+    if (res && res!==side) return 0;
+    res=side;
+  }
+  return res;
+}
+const api={decided,START,flip,count,pips,step,plays,legalSteps,load,evaluate,equity,after,afterDeep,rank,botPlay,LEVELS,shots,contact,won};
 if (typeof module!=='undefined') module.exports=api; else root.BG=api;
 })(this);

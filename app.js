@@ -106,8 +106,8 @@ function why(b,p){ // short reasons for a play, read off the board before and af
   return list(r);}
 
 /* ---------- motion ---------- */
-let skip=false;const SPEED={Slow:1.6,Normal:1,Fast:.5};
-const T=ms=>ms*(SPEED[cfg.speed]||1)*(skip?.3:1);
+let skip=false,auto=false;const SPEED={Slow:1.6,Normal:1,Fast:.5};
+const T=ms=>ms*(SPEED[cfg.speed]||1)*(skip||auto?.3:1);
 const tf=([x,y,z],lift=0)=>`translate(${x}px,${y}px) scale(${(z<1?.85:1)*(1+lift)},${z*(1+lift)})`;
 function fly(c,a,b,ms,delay,lift){ // lift the checker, carry it over, set it down
   const f=[];for(let i=0;i<=12;i++){const t=i/12,e=t<.5?2*t*t:1-2*(1-t)*(1-t);f.push({transform:tf(a.map((v,j)=>v+(b[j]-v)*e),lift*Math.sin(Math.PI*t))})}
@@ -213,6 +213,27 @@ function drawDice(){
 }
 const set=(id,html)=>{const e=$(id);if(e.src!==html){e.src=html;e.innerHTML=html;return true}};
 const ico=d=>`<svg width="24" height="24">${d}</svg>`, UNDO=ico('<path d="M8 5 3.5 9.5 8 14M4 9.5h10a5.5 5.5 0 0 1 0 11H9"/>'), BULB=ico('<path d="M9 17.5h6M10 21h4M8.7 14.5a6 6 0 1 1 6.6 0c-.5.5-.6 1.3-.6 3H9.300c0-1.700-.1-2.500-.6-3z"/>'), AGAIN=ico('<path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v5h5"/>');
+const FFWD='<svg width="17" height="14"><path d="M1 1l7 6-7 6zM9 1l7 6-7 6z" fill="currentColor"/></svg>';
+// Worked out once per position, a moment after it appears, so the board never stutters.
+let sure={};
+function clear(){
+  const b=g.phase==='move'?g.start:g.b,k=b.join();if(sure.k!==k){sure={k,v:0};if(!BG.contact(b))setTimeout(()=>{if(sure.k===k&&(sure.v=BG.decided(b))&&g)side()},120)}
+  return sure.v!==0;}
+// Rolls and plays the best move for this player until the game ends, someone taps Stop, or the screen is left.
+async function autoplay(){
+  if(auto){auto=false;return side()}
+  auto=true;side();
+  while(auto&&g&&g.phase!=='over'){
+    if(!busy&&g.phase==='roll')await roll();
+    else if(!busy&&g.phase==='move'){
+      if(g.hist.length){g.b=g.start;g.left=g.dice[0]===g.dice[1]?Array(4).fill(g.dice[0]):g.dice.slice();g.hist=[]}
+      for(const [f,d] of ranked()[0].path){if(!auto)return;sel=f;await play([d])}
+      if(auto&&!busy)done();
+    }
+    await wait(40);
+  }
+  auto=false;if(g)side();
+}
 function side(){
   const go=(t,f,dis)=>`<button class="big" data-f="${f}" ${dis?'disabled':''}>${t}</button>`, tool=(i,t,f,dis)=>`<button class="tool" aria-label="${t}" data-f="${f}" ${dis?'disabled':''}>${i}</button>`;
   const ph=g.phase,moving=ph==='move';let bt;
@@ -224,12 +245,14 @@ function side(){
   set('bname',foe());set('bface',g.net?'':PLANTS[g.level]);set('bpip',BG.pips(BG.flip(g.b))+' pips'+(g.net&&!g.end&&!near()?_(', away',', nicht da'):''));set('mpip',BG.pips(g.b)+' pips');
   $('cap').className=ph==='over'?'c':g.turn==='bot'?'r':'l'; // the half without dice
   if(set('cap',ph==='roll'&&!busy?'':cap)&&cap)$('cap').animate([{opacity:0},{opacity:1}],200);
-  set('chip',g.note&&(cfg.coach||g.pos!==undefined)?g.note.word:'');set('btns',bt);
+  const fin=!g.end&&g.pos===undefined&&(ph==='roll'||ph==='move'||(auto&&ph==='bot'))&&(auto||clear());
+  $('auto').hidden=!fin;if(fin)set('auto',auto?_('Stop','Stopp'):FFWD+_('Finish for me','Zu Ende spielen'));
+  set('chip',!fin&&g.note&&(cfg.coach||g.pos!==undefined)?g.note.word:'');set('btns',bt);
 }
 const say=h=>{cap=h};
 
 function start(level,pos){
-  run++;sel=pick=0;arrow=[];busy=rolling=skip=false;drag=null;cache={};$('throw').innerHTML='';cap='';
+  run++;auto=false;sel=pick=0;arrow=[];busy=rolling=skip=false;drag=null;cache={};$('throw').innerHTML='';cap='';
   g={b:pos?lesson(pos).b:BG.START(),level,turn:'me',phase:'open',dice:null,left:[],hist:[],log:'',wp:.5,pos};
   if(pos){beginTurn(lesson(pos).dice);say(_('Find the best move','Finde den besten Zug'));go('#game');draw(true);return}
   go('#game');opening();
@@ -279,7 +302,7 @@ function hint(){const r=ranked()[0];arrow=segs(g.start,r.path);sel=0;say(name(g.
 function done(){
   if(busy||BG.legalSteps(g.b,g.left).length)return;
   sel=0;arrow=[];say('');
-  if((g.net||!cfg.coach)&&g.pos===undefined)return BG.won(g.b)?finish(true):next();
+  if((g.net||auto||!cfg.coach)&&g.pos===undefined)return BG.won(g.b)?finish(true):next();
   const l=ranked(),best=l[0],mine=l.find(p=>p.b.join()===g.b.join());
   const loss=mine===best?0:Math.max(0,best.e-BG.equity(BG.afterDeep(mine.b)));
   const word=loss<.02?(l.length<2?_('Forced move','Erzwungen'):loss===0?_('Best move','Bester Zug'):_('As good as the best','So gut wie der beste')):loss<.045?_('Good move','Guter Zug'):loss<.09?_('Fine, but there was better','Es ging besser'):loss<.17?_('Mistake','Fehler'):_('Big mistake','Grober Fehler');
@@ -325,7 +348,7 @@ function finish(me){
   say(`${me?_('You won!','Gewonnen!'):foe()+_(' wins',' gewinnt')}${all?`<small>${far?_('A backgammon: counts three times','Ein Backgammon: zählt dreifach'):_('A gammon: counts double','Ein Gammon: zählt doppelt')}</small>`:''}${g.net?`<small>${_('You','Du')} ${M.s.score[M.role==='a'?0:1]}${', '+pal()+' '}${M.s.score[M.role==='a'?1:0]}</small>`:''}`);
   if(!g.pos&&!g.net){stats[g.level][me?0:1]++;store.set('stats',stats)}save();draw();if(me)confetti();
 }
-const act={roll,replay,undo,hint,done,cont:next,menu(){openSheet('settings')},note(){openSheet('note')},
+const act={auto:autoplay,roll,replay,undo,hint,done,cont:next,menu(){openSheet('settings')},note(){openSheet('note')},
   redo(){const n=g.note||{start:g.start,dice:g.dice};run++;busy=rolling=skip=false;pick=0;arrow=[];say('');$('throw').innerHTML='';g.note=null;g.b=n.start;beginTurn(n.dice);save();draw()},
   home(){history.back()},again(){g.net?rematch():start(g.level,g.pos)}};
 $('game').onclick=e=>{const b=e.target.closest('[data-f]');if(b&&act[b.dataset.f])act[b.dataset.f]()};
@@ -365,11 +388,19 @@ function connect(){
 function disconnect(){links.forEach(l=>l.stop());links=[];seen=0}
 // Tells the other phone that this one left. Remembered until it is sent, in case there is no connection right now.
 function farewell(){
-  const b=store.get('bye',null);if(!b)return;const t=`jf-backgammon/1/${b.code}/q`,ls=RELAYS.map(u=>{const l=relay(u,[t],()=>{},()=>{l.send(t,JSON.stringify({by:b.role,n:b.n}),true);
-    setTimeout(()=>{const now=store.get('bye',null);if(now&&now.code===b.code)store.set('bye',null)},500)});return l});
+  const b=store.get('bye',null);if(b)mail(`${b.code}/q`,{by:b.role,n:b.n},()=>{const now=store.get('bye',null);if(now&&now.code===b.code)store.set('bye',null)});
+}
+// Leaves one message on the relays, where it is kept, using connections of its own.
+function mail(to,o,sent){
+  const t='jf-backgammon/1/'+to,ls=RELAYS.map(u=>{const l=relay(u,[t],()=>{},()=>{l.send(t,JSON.stringify(o),true);setTimeout(sent||(()=>{}),500)});return l});
   setTimeout(()=>ls.forEach(l=>l.stop()),60000);
 }
-function tally(won){const t=M.them;if(!t)return;const k='#'+t.id,p=pals[k]||['',0,0];pals[k]=[t.name||p[0],p[1]+(won?1:0),p[2]+(won?0:1)];store.set('pals',pals)}
+// This player's finished friend games. A job in the GitHub repository collects them into records.csv.
+const report=()=>{const l=store.get('log',[]);if(l.length)mail('records/'+cfg.id,{name:cfg.name||'',games:l})};
+function tally(won,how){ // how: 1, 2 or 3 points, or 0 for giving up
+  const t=M.them;if(!t)return;M.k=(M.k||0)+1;
+  store.set('log',[...store.get('log',[]),{g:M.code+'-'+M.k,d:new Date().toISOString().slice(0,10),vs:t.id,name:t.name,won,how}].slice(-60));setTimeout(report,1500);
+  const k='#'+t.id,p=pals[k]||['',0,0];pals[k]=[t.name||p[0],p[1]+(won?1:0),p[2]+(won?0:1)];store.set('pals',pals)}
 const running=()=>M.s&&M.s.last&&!M.s.over; // at least one move made, nobody has won yet
 const isDie=n=>Number.isInteger(n)&&n>0&&n<7, isBoard=b=>Array.isArray(b)&&b.length===26&&b.every(Number.isInteger)&&BG.count(b)<=15&&BG.count(BG.flip(b))<=15;
 // Anyone can write to a public relay, so nothing is believed before it checks out, down to the move being legal.
@@ -390,7 +421,7 @@ function hear(kind,text,l){
     if(old&&o.n===old.n){if(o.by===old.by||M.role==='a')return} // both tapped Play again: the one from 'a' counts
     else if(old&&o.n===old.n+1&&o.last&&(o.last.b0.join()!==old.b.join()||o.by!==old.turn))return;
     if(o.by==='b')M.on=true;M.s=o;if(!old)card();keep();
-    if(o.over===other()&&o.by!==M.role&&!(old&&old.n===o.n))tally(false);
+    if(o.over===other()&&o.by!==M.role&&!(old&&old.n===o.n))tally(false,Math.min(3,Math.max(1,old?o.score[0]+o.score[1]-old.score[0]-old.score[1]:1)));
     if(settle())return;
     if($('home').classList.contains('on')&&sheet!=='friend')home();
     if(($('game').classList.contains('on')&&g&&g.net)||(sheet==='friend'&&!joinCode))openMatch();
@@ -414,7 +445,7 @@ function hear(kind,text,l){
 // The other player left. Their last move may still be on its way, so wait for it (or give up waiting with force).
 function settle(force){
   if(!M.quit||M.gone||(!force&&(M.s?M.s.n:0)<M.quit.n))return false;
-  M.gone=M.quit.by;M.forfeit=M.gone!==M.role&&!!running();if(M.forfeit)tally(true);keep();disconnect();
+  M.gone=M.quit.by;M.forfeit=M.gone!==M.role&&!!running();if(M.forfeit)tally(true,0);keep();disconnect();
   if(($('game').classList.contains('on')&&g&&g.net)||sheet==='friend')openMatch();else if($('home').classList.contains('on'))home();
   return true;
 }
@@ -429,7 +460,7 @@ const newState=(n,score)=>{let o;do o=[die(),die()];while(o[0]===o[1]);return {n
 function post(s){M.s=s;keep();cast('s',s)}
 function sendMove(won){
   const all=BG.count(BG.flip(g.b))===15,far=BG.flip(g.b).slice(19).some(n=>n>0),score=M.s.score.slice();if(won)score[M.role==='a'?0:1]+=all?far?3:2:1;
-  if(won)tally(true);
+  if(won)tally(true,all?far?3:2:1);
   post({n:M.s.n+1,by:M.role,open:M.s.open,turn:other(),b:view(g.b),last:{by:M.role,dice:g.dice,path:g.hist.map(h=>h.s),b0:view(g.start)},score,over:won?M.role:null});
   if(won)return;g.phase='bot';g.turn='bot';g.dice=null;g.left=[];g.hist=[];save();draw();
 }
@@ -440,7 +471,7 @@ function join(){
   joinCode='';if(M&&M.code===c)return openMatch();if(M)goodbye();M={role:'b',on:true,code:c,s:null};keep();connect();fillSheet();
 }
 function goodbye(){
-  if(!M.gone&&M.s){if(running())tally(false);store.set('bye',{code:M.code,role:M.role,n:M.s.n});farewell()}
+  if(!M.gone&&M.s){if(running())tally(false,0);store.set('bye',{code:M.code,role:M.role,n:M.s.n});farewell()}
   dropMatch();
 }
 function dropMatch(){disconnect();M=null;store.set('match',null);store.set('netg',null);if(g&&g.net){run++;g=null}}
@@ -472,12 +503,21 @@ setInterval(()=>{hello();ping();if(g&&g.net&&$('game').classList.contains('on'))
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)links.forEach(l=>l.wake())});
 const invite=()=>_('Play backgammon with me: ','Spiel Backgammon mit mir: ')+`${WEB}#join-${M.code}`;
 async function copyLink(b){let ok=false;try{await navigator.clipboard.writeText(invite());ok=true}catch(e){const t=document.createElement('textarea');t.value=invite();document.body.append(t);t.select();try{ok=document.execCommand('copy')}catch(e){}t.remove()}b.textContent=ok?_('Copied','Kopiert'):_('Type the code instead','Bitte Code eintippen')}
-const nameField=()=>`<label for="me">${_('Your name','Dein Name')}</label><input class="field" id="me" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="${_('Shown to the other player','Sieht die andere Person')}" value="${esc(cfg.name||'')}" oninput="cfg.name=this.value.trim();store.set('cfg',cfg)" onchange="card()">`;
+const nameField=()=>`<label for="me">${_('Your name','Dein Name')}</label><input class="field" id="me" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="${_('Nickname, publicly visible','Spitzname, öffentlich sichtbar')}" value="${esc(cfg.name||'')}" oninput="cfg.name=this.value.trim();store.set('cfg',cfg)" onchange="card()">`;
 const record=()=>{const l=Object.values(pals);return l.length?`<div class="opt" style="display:block"><b>${_('Games so far','Bisherige Partien')}</b>${l.sort((a,b)=>b[1]+b[2]-a[1]-a[2]).slice(0,5).map(p=>`<p class="tab"><span>${_('You','Du')} : ${esc(p[0])||_('Friend','Gegenüber')}</span><span>${+p[1]} : ${+p[2]}</span></p>`).join('')}</div>`:''};
+// Everyone's results, from the table in the repository.
+async function ranking(){
+  try{
+    const t=await (await fetch('https://raw.githubusercontent.com/jonasfreudig/wurfzabel/main/records.csv')).text(),p={};
+    for(const l of t.trim().split('\n').slice(1)){const [,,wi,w,li,o]=l.split(',');for(const [id,n,k] of [[wi,w,0],[li,o,1]]){const q=p['#'+id]??=[n,0,0];q[0]=n;q[k+1]++}}
+    const l=Object.values(p).sort((a,b)=>b[1]-a[1]||a[2]-b[2]).slice(0,10);if(!l.length||!$('top'))return;
+    $('top').innerHTML=`<div class="opt" style="display:block"><b>${_('Everyone','Alle zusammen')}</b>${l.map(q=>`<p class="tab"><span>${esc(q[0])||'?'}</span><span>${q[1]} ${_('won','gewonnen')}, ${q[2]} ${_('lost','verloren')}</span></p>`).join('')}</div>`;
+  }catch(e){} // offline: the sheet works without it
+}
 function friendSheet(){
   if(joinCode)return `<h2>${_('Join your friend','Mitspielen')}</h2><p>${M?_('This replaces the friend game you have now.','Das ersetzt deine laufende Partie mit jemand anderem.'):_('Your friend is waiting for you.','Du wirst schon erwartet.')}</p><div class="code">${joinCode}</div><input id="code" type="hidden" value="${joinCode}">${nameField()}<div class="two"><button class="big alt" onclick="joinCode='';shut()">${_('Not now','Nicht jetzt')}</button><button class="big" onclick="join()">${_('Join','Beitreten')}</button></div>`;
   if(!M)return `<h2>${_('Play a friend','Zu zweit spielen')}</h2><p>${_('Each of you plays on your own phone. One starts a game, the other joins with its code.','Jeder spielt am eigenen Handy. Einer startet die Partie, der andere tritt mit dem Code bei.')}</p>
-    <div style="margin-top:14px">${nameField()}</div><button class="big" style="margin:14px 0 20px" onclick="host()">${_('Start a game','Partie starten')}</button><label for="code">${_('Got a code?','Hast du einen Code?')}</label><div class="two" style="margin-top:6px"><input id="code" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="big alt" onclick="join()">${_('Join','Beitreten')}</button></div><p id="jmsg" aria-live="polite"></p>${record()}`;
+    <div style="margin-top:14px">${nameField()}</div><button class="big" style="margin:14px 0 20px" onclick="host()">${_('Start a game','Partie starten')}</button><label for="code">${_('Got a code?','Hast du einen Code?')}</label><div class="two" style="margin-top:6px"><input id="code" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="big alt" onclick="join()">${_('Join','Beitreten')}</button></div><p id="jmsg" aria-live="polite"></p>${record()}<div id="top"></div>`;
   if(!M.s)return `<h2>${_('Looking for the game','Partie wird gesucht')}</h2><div class="code">${M.code}</div><p>${_('It opens as soon as it is found. If this takes long, check the code and ask your friend to open the app.','Sie öffnet sich, sobald sie gefunden ist. Dauert es lange, prüf den Code und lass die andere Person die App öffnen.')}</p><div class="two"><button class="big alt" onclick="leave()">${_('Stop looking','Suche beenden')}</button></div>`;
   if(!M.on)return `<h2>${_('Invite your friend','Einladen')}</h2><p>${_('Send the link, or read out the code. Your room stays open, so you can play solo until someone joins. We will let you know.','Schick den Link oder sag den Code durch. Dein Raum bleibt offen: Du kannst solange solo spielen und bekommst Bescheid, sobald jemand beitritt.')}</p><div class="code">${M.code}</div>
     <div class="two">${navigator.share?`<button class="big" onclick="navigator.share({text:invite()}).catch(()=>{})">${_('Share','Teilen')}</button>`:`<a class="big" href="https://wa.me/?text=${encodeURIComponent(invite())}" target="_blank" rel="noopener">WhatsApp</a>`}<button class="big alt" onclick="copyLink(this)">${_('Copy link','Link kopieren')}</button></div><div class="two" style="margin-top:10px"><button class="big alt" onclick="leave()">${_('Close room','Raum schließen')}</button><button class="big alt" onclick="shut()">${_('Play solo','Solo spielen')}</button></div>`;
@@ -493,7 +533,7 @@ function route(){
   if((id==='game'&&!g)||(s&&!sheet))return location.replace('#');
   $('sheet').classList.toggle('open',!!s);if(!s)sheet='';
   if($(id).classList.contains('on')&&id!=='tip'&&id!=='home')return;
-  if(id!=='game')run++;
+  if(id!=='game'){run++;auto=false}
   document.querySelectorAll('.screen').forEach(e=>e.classList.toggle('on',e.id===id));
   if(id==='home'&&!s)home();
   if(id==='tips')$('tips').innerHTML=`<div class="wrap"><div class="top">${backBtn()}</div><h1>${_('Learn','Lernen')}</h1>${_(LESSONS,LESSONS_DE).map((l,i)=>`<button class="row" onclick="go('#tip-${i}')"><span><b>${l.t}</b>${l.s}</span></button>`).join('')}</div>`;
@@ -519,7 +559,7 @@ function resume(){g=store.get('game',null);if(!g)return home();sel=pick=0;busy=r
 /* ---------- sheet: everything that is not the game itself ---------- */
 let sheet='';
 const shut=f=>{history.back();if(f)setTimeout(act[f],60)};
-function openSheet(k){sheet=k;fillSheet();go(location.hash.split('/')[0]+'/s')}
+function openSheet(k){sheet=k;fillSheet();if(k==='friend')ranking();go(location.hash.split('/')[0]+'/s')}
 const flip=k=>{cfg[k]=!cfg[k];store.set('cfg',cfg);fillSheet();if(g&&$('game').classList.contains('on'))draw()};
 function setLang(k){
   cfg.lang=k;store.set('cfg',cfg);cap='';document.documentElement.lang=k;
@@ -540,4 +580,4 @@ $('sheet').onclick=e=>{if(e.target===$('sheet'))shut()};
 window.onhashchange=()=>{route();ping()};window.onresize=fit;
 {const s=atob(NET),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);BG.load(new Float32Array(u.buffer))}
 if(location.protocol.startsWith('http')){document.documentElement.classList.add('web');if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
-setLang(cfg.lang);route();connect();farewell();
+setLang(cfg.lang);route();connect();farewell();report();
