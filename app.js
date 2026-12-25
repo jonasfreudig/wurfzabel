@@ -137,7 +137,9 @@ function confetti(){const L=$('throw'),r=$('game').getBoundingClientRect(),o=$('
 
 /* ---------- game ---------- */
 let g=null,sel=0,run=0,busy=false,rolling=false,pick=0,cap='',arrow=[],cache={};
-const foe=()=>g.net?_('Friend','Gegenüber'):lvl(g.level)[0];
+const esc=t=>t.replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const pal=()=>M&&M.them&&M.them.name?esc(M.them.name):_('Friend','Gegenüber'); // the other player's name, safe to put in HTML
+const foe=()=>g.net?pal():lvl(g.level)[0];
 const save=()=>{if(g.net)store.set('netg',{code:M.code,n:M.s.n,g});else if(!g.pos)store.set('game',g.phase==='over'?null:g)};
 const ranked=()=>{const k=g.start.join()+g.dice;if(cache.k!==k)cache={k,l:BG.rank(g.start,...g.dice,true)};return cache.l};
 const targets=from=>{ // point -> single steps that take this checker there
@@ -216,10 +218,10 @@ function side(){
   const ph=g.phase,moving=ph==='move';let bt;
   if(ph==='roll')bt=tool(AGAIN,_('Replay the last move','Letzten Zug wiederholen'),'replay',busy||!g.prev)+(g.net?'':tool(BULB,_('Hint','Tipp'),'',1))+go(_('Roll','Würfeln'),'roll',busy);
   else if(ph==='review')bt=tool(UNDO,_('Try again','Nochmal'),'redo')+go(_('Play on','Weiter'),'cont');
-  else if(ph==='over')bt=go(_('Play again','Nochmal spielen'),'again');
+  else if(ph==='over')bt=g.end?go(_('Home','Zum Start'),'home'):go(_('Play again','Nochmal spielen'),'again');
   else bt=tool(UNDO,_('Undo','Rückgängig'),'undo',!moving||!g.hist.length||busy)+(g.net?'':tool(BULB,_('Hint','Tipp'),'hint',!moving||g.hist.length||busy))+go(moving?_('Done','Fertig'):ph==='open'?_('Who starts?','Wer beginnt?'):foe()+_(' plays',' spielt'),'done',!moving||busy||BG.legalSteps(g.b,g.left).length);
   $('plate').className=ph==='bot'||(busy&&g.turn==='bot')?'bot':ph==='open'||ph==='over'?'both':'';
-  set('bname',foe());set('bface',g.net?'':PLANTS[g.level]);set('bpip',BG.pips(BG.flip(g.b))+' pips'+(g.net&&!near()?_(', away',', nicht da'):''));set('mpip',BG.pips(g.b)+' pips');
+  set('bname',foe());set('bface',g.net?'':PLANTS[g.level]);set('bpip',BG.pips(BG.flip(g.b))+' pips'+(g.net&&!g.end&&!near()?_(', away',', nicht da'):''));set('mpip',BG.pips(g.b)+' pips');
   $('cap').className=ph==='over'?'c':g.turn==='bot'?'r':'l'; // the half without dice
   if(set('cap',ph==='roll'&&!busy?'':cap)&&cap)$('cap').animate([{opacity:0},{opacity:1}],200);
   set('chip',g.note&&(cfg.coach||g.pos!==undefined)?g.note.word:'');set('btns',bt);
@@ -320,7 +322,7 @@ function finish(me){
   g.phase='over';g.dice=null;const loser=me?BG.flip(g.b):g.b,all=BG.count(loser)===15;
   let far=false;for(let i=19;i<26;i++)far=far||loser[i]>0;
   g.wp=me?1:0;
-  say(`${me?_('You won!','Gewonnen!'):foe()+_(' wins',' gewinnt')}${all?`<small>${far?_('A backgammon: counts three times','Ein Backgammon: zählt dreifach'):_('A gammon: counts double','Ein Gammon: zählt doppelt')}</small>`:''}${g.net?`<small>${_('You','Du')} ${M.s.score[M.role==='a'?0:1]}${_(', friend ',', Gegenüber ')}${M.s.score[M.role==='a'?1:0]}</small>`:''}`);
+  say(`${me?_('You won!','Gewonnen!'):foe()+_(' wins',' gewinnt')}${all?`<small>${far?_('A backgammon: counts three times','Ein Backgammon: zählt dreifach'):_('A gammon: counts double','Ein Gammon: zählt doppelt')}</small>`:''}${g.net?`<small>${_('You','Du')} ${M.s.score[M.role==='a'?0:1]}${', '+pal()+' '}${M.s.score[M.role==='a'?1:0]}</small>`:''}`);
   if(!g.pos&&!g.net){stats[g.level][me?0:1]++;store.set('stats',stats)}save();draw();if(me)confetti();
 }
 const act={roll,replay,undo,hint,done,cont:next,menu(){openSheet('settings')},note(){openSheet('note')},
@@ -345,18 +347,30 @@ window.addEventListener('pointerup',drop);window.addEventListener('pointercancel
 /* ---------- playing a friend ---------- */
 // M is the match: its code, which side this phone is ('a' made the game, 'b' joined) and s, the last agreed state.
 // Boards in s are always seen by 'a'. Only the player whose turn it is may write the next state, n goes up by one each time.
+// M.them is the other player {id, name}. M.quit is a goodbye that arrived, M.gone is set once it has been dealt with.
+if(!cfg.id){cfg.id='p'+Array.from(crypto.getRandomValues(new Uint8Array(10)),n=>n.toString(36)).join('').slice(0,14);store.set('cfg',cfg)}
+let pals=store.get('pals',{}); // finished games per friend: {id: [name, won, lost]}
 let M=store.get('match',null),links=[],seen=0,live=null,joinCode='',hush=0,fresh='';
 const WEB='https://jonasfreudig.github.io/wurfzabel/', ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const keep=()=>store.set('match',M), other=()=>M.role==='a'?'b':'a', view=(b,by=M.role)=>by==='a'?b.slice():BG.flip(b), near=()=>Date.now()-seen<25000;
 const topic=x=>`jf-backgammon/1/${M.code}/${x}`, cast=(x,o)=>links.forEach(l=>l.send(topic(x),JSON.stringify(o),x!=='l'));
 const hello=()=>{if(M&&!document.hidden)cast('l',{by:M.role,n:M.s?M.s.n:0})};
+const card=()=>{if(M&&(M.role==='a'||M.s))cast(M.role,{id:cfg.id,name:cfg.name||''})}; // kept by the relay, so it also tells the host that someone joined
 function connect(){
   if(!M||links.length)return;const code=M.code;
-  links=RELAYS.map(u=>{const l=relay(u,[topic('s'),topic('l'),topic('j')],(t,p)=>{if(M&&M.code===code){hear(t.slice(-1),p,l);ping()}},
+  links=RELAYS.map(u=>{const l=relay(u,['s','l','a','b','q'].map(topic),(t,p)=>{if(M&&M.code===code){hear(t.slice(-1),p,l);ping()}},
     ()=>{hello();if(fresh===code&&!l.told&&M&&M.code===code){l.told=true;l.send(topic('s'),JSON.stringify(M.s),true)} // a brand-new room: nothing newer can be on the relay, so do not wait
-      if(M&&M.role==='b'&&M.s)cast('j',{by:'b'});setTimeout(()=>{if(M&&M.code===code&&M.s&&(l.n||0)<M.s.n)l.send(topic('s'),JSON.stringify(M.s),true)},1500)});return l});
+      card();setTimeout(()=>{if(M&&M.code===code&&M.s&&(l.n||0)<M.s.n)l.send(topic('s'),JSON.stringify(M.s),true)},1500)});return l});
 }
 function disconnect(){links.forEach(l=>l.stop());links=[];seen=0}
+// Tells the other phone that this one left. Remembered until it is sent, in case there is no connection right now.
+function farewell(){
+  const b=store.get('bye',null);if(!b)return;const t=`jf-backgammon/1/${b.code}/q`,ls=RELAYS.map(u=>{const l=relay(u,[t],()=>{},()=>{l.send(t,JSON.stringify({by:b.role,n:b.n}),true);
+    setTimeout(()=>{const now=store.get('bye',null);if(now&&now.code===b.code)store.set('bye',null)},500)});return l});
+  setTimeout(()=>ls.forEach(l=>l.stop()),60000);
+}
+function tally(won){const t=M.them;if(!t)return;const k='#'+t.id,p=pals[k]||['',0,0];pals[k]=[t.name||p[0],p[1]+(won?1:0),p[2]+(won?0:1)];store.set('pals',pals)}
+const running=()=>M.s&&M.s.last&&!M.s.over; // at least one move made, nobody has won yet
 const isDie=n=>Number.isInteger(n)&&n>0&&n<7, isBoard=b=>Array.isArray(b)&&b.length===26&&b.every(Number.isInteger)&&BG.count(b)<=15&&BG.count(BG.flip(b))<=15;
 // Anyone can write to a public relay, so nothing is believed before it checks out, down to the move being legal.
 function valid(s){
@@ -369,17 +383,25 @@ function valid(s){
   for(const q of m.path){if(!Array.isArray(q)||!Number.isInteger(q[0])||q[0]<1||q[0]>25||!m.dice.includes(q[1])||!(c=BG.step(c,q[0],q[1])))return false}
   return c.join()===end&&BG.plays(from,...m.dice).some(p=>p.b.join()===end)&&(s.over===s.by)===BG.won(c);}
 function hear(kind,text,l){
-  let o;if(!text||text.length>3000)return;try{o=JSON.parse(text)}catch(e){return}
+  let o;if(M.gone||!text||text.length>3000)return;try{o=JSON.parse(text)}catch(e){return}
   if(kind==='s'){
     if(!valid(o))return;l.n=o.n;const old=M.s;
     if(old&&o.n<old.n)return l.send(topic('s'),JSON.stringify(old),true);
     if(old&&o.n===old.n){if(o.by===old.by||M.role==='a')return} // both tapped Play again: the one from 'a' counts
     else if(old&&o.n===old.n+1&&o.last&&(o.last.b0.join()!==old.b.join()||o.by!==old.turn))return;
-    if(!old&&M.role==='b')cast('j',{by:'b'}); // kept by the relay, so the host learns of it even if their app was closed
-    if(o.by==='b')M.on=true;M.s=o;keep();
+    if(o.by==='b')M.on=true;M.s=o;if(!old)card();keep();
+    if(o.over===other()&&o.by!==M.role&&!(old&&old.n===o.n))tally(false);
+    if(settle())return;
     if($('home').classList.contains('on')&&sheet!=='friend')home();
     if(($('game').classList.contains('on')&&g&&g.net)||(sheet==='friend'&&!joinCode))openMatch();
-  }else if(kind==='j'){if(o&&o.by==='b')joined()}
+  }else if(kind==='q'){
+    if(!o||(o.by!=='a'&&o.by!=='b')||!Number.isInteger(o.n))return;const code=M.code;M.quit=o;
+    if(!settle())setTimeout(()=>{if(M&&M.code===code&&settle(true))ping()},4000);
+  }else if(kind===other()){
+    if(!o||typeof o.id!=='string'||!/^p[a-z0-9]{6,20}$/.test(o.id)||typeof o.name!=='string')return;
+    M.them={id:o.id,name:o.name.trim().slice(0,16)};keep();
+    if(kind==='b')joined();if(g&&g.net&&$('game').classList.contains('on'))side();else if($('home').classList.contains('on')&&!sheet)home();
+  }
   else if(kind==='l'&&o&&o.by===other()){
     const fresh=!near();seen=Date.now();if(fresh)hello();
     joined();
@@ -389,16 +411,25 @@ function hear(kind,text,l){
       const me=run;g.dice=o.dice;rolling=true;draw();live=throwDice(o.dice.map((n,i)=>({n,x:DX(0,2,i),mine:0}))).then(()=>{if(me===run){rolling=false;draw()}})}
     side();
   }}
+// The other player left. Their last move may still be on its way, so wait for it (or give up waiting with force).
+function settle(force){
+  if(!M.quit||M.gone||(!force&&(M.s?M.s.n:0)<M.quit.n))return false;
+  M.gone=M.quit.by;M.forfeit=M.gone!==M.role&&!!running();if(M.forfeit)tally(true);keep();disconnect();
+  if(($('game').classList.contains('on')&&g&&g.net)||sheet==='friend')openMatch();else if($('home').classList.contains('on'))home();
+  return true;
+}
+const goneText=()=>M.forfeit?pal()+_(' gave up',' hat aufgegeben'):M.gone===M.role?_('This match has ended','Diese Partie ist beendet'):M.role==='a'||(M.s&&M.s.over)?pal()+_(' has left',' ist gegangen'):_('The room was closed','Der Raum ist geschlossen');
 // The room fills up: start right away, unless the host is busy with something else. Then ping() tells them.
 function joined(){if(M.role!=='a'||M.on)return;M.on=true;keep();if($('home').classList.contains('on')&&(!sheet||sheet==='friend'))openMatch()}
 function ping(){
-  const on=e=>$(e).classList.contains('on'),s=M&&M.on&&M.s,show=s&&s.n!==hush&&(!s.last||s.turn===M.role)&&!s.over&&!on('home')&&!(on('game')&&g&&g.net);
-  $('ping').hidden=!show;if(show)set('pingt',s.last?_('Your friend moved. Your turn!','Du bist dran!'):_('Your friend is here!','Dein Gegenüber ist da!'));
+  const on=e=>$(e).classList.contains('on'),s=M&&M.on&&M.s,show=s&&(M.gone||s.n!==hush&&(!s.last||s.turn===M.role)&&!s.over)&&!on('home')&&!(on('game')&&g&&g.net);
+  $('ping').hidden=!show;if(show)set('pingt',M.gone?goneText():s.last?pal()+_(' moved. Your turn!',' hat gezogen. Du bist dran!'):pal()+_(' is here!',' ist da!'));
 }
 const newState=(n,score)=>{let o;do o=[die(),die()];while(o[0]===o[1]);return {n,by:M.role,open:o,turn:o[0]>o[1]?'a':'b',b:BG.START(),last:null,score,over:null}};
 function post(s){M.s=s;keep();cast('s',s)}
 function sendMove(won){
   const all=BG.count(BG.flip(g.b))===15,far=BG.flip(g.b).slice(19).some(n=>n>0),score=M.s.score.slice();if(won)score[M.role==='a'?0:1]+=all?far?3:2:1;
+  if(won)tally(true);
   post({n:M.s.n+1,by:M.role,open:M.s.open,turn:other(),b:view(g.b),last:{by:M.role,dice:g.dice,path:g.hist.map(h=>h.s),b0:view(g.start)},score,over:won?M.role:null});
   if(won)return;g.phase='bot';g.turn='bot';g.dice=null;g.left=[];g.hist=[];save();draw();
 }
@@ -406,11 +437,24 @@ function rematch(){post(newState(M.s.n+1,M.s.score));openMatch()}
 function host(){disconnect();M={role:'a',on:false,code:Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>ABC[n%ABC.length]).join('')};M.s=newState(1,[0,0]);fresh=M.code;keep();connect();fillSheet()}
 function join(){
   const c=$('code').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==6)return $('jmsg').textContent=_('The code has 6 characters.','Der Code hat 6 Zeichen.');
-  joinCode='';if(M&&M.code===c)return openMatch();disconnect();M={role:'b',on:true,code:c,s:null};keep();connect();fillSheet();
+  joinCode='';if(M&&M.code===c)return openMatch();if(M)goodbye();M={role:'b',on:true,code:c,s:null};keep();connect();fillSheet();
 }
-function leave(){disconnect();M=null;store.set('match',null);store.set('netg',null);g=g&&g.net?null:g;shut();setTimeout(home,80)}
+function goodbye(){
+  if(!M.gone&&M.s){if(running())tally(false);store.set('bye',{code:M.code,role:M.role,n:M.s.n});farewell()}
+  dropMatch();
+}
+function dropMatch(){disconnect();M=null;store.set('match',null);store.set('netg',null);if(g&&g.net){run++;g=null}}
+function leave(){const inGame=$('game').classList.contains('on')&&g&&g.net;goodbye();sheet='';history.go(inGame?-2:-1);setTimeout(home,80)}
+// The end screen after the other player left; going home from there clears the match away.
+function ended(){
+  run++;sel=pick=0;busy=rolling=skip=false;drag=null;arrow=[];live=null;$('throw').innerHTML='';M.seen=true;keep();$('ping').hidden=true;
+  if(!M.s){dropMatch();return go('')}
+  g={net:true,end:true,b:view(M.s.b),turn:'me',phase:'over',dice:null,left:[],hist:[],wp:.5};
+  say(goneText()+(M.forfeit?`<small>${_('You win!','Du gewinnst!')}</small>`:''));go('#game');draw(true);if(M.forfeit)confetti();
+}
 // Shows the match as it stands. A move the friend made while this phone was away is played out first.
 async function openMatch(){
+  if(M.gone)return ended();
   if(!M.s||!M.on)return openSheet('friend');
   hush=M.s.n;$('ping').hidden=true;
   const s=M.s,sv=store.get('netg',null),me=++run,shown=g&&g.net&&g.dice?g.dice.join():'';if(live){await live;live=null;if(me!==run)return}
@@ -428,14 +472,16 @@ setInterval(()=>{hello();ping();if(g&&g.net&&$('game').classList.contains('on'))
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)links.forEach(l=>l.wake())});
 const invite=()=>_('Play backgammon with me: ','Spiel Backgammon mit mir: ')+`${WEB}#join-${M.code}`;
 async function copyLink(b){let ok=false;try{await navigator.clipboard.writeText(invite());ok=true}catch(e){const t=document.createElement('textarea');t.value=invite();document.body.append(t);t.select();try{ok=document.execCommand('copy')}catch(e){}t.remove()}b.textContent=ok?_('Copied','Kopiert'):_('Type the code instead','Bitte Code eintippen')}
+const nameField=()=>`<label for="me">${_('Your name','Dein Name')}</label><input class="field" id="me" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="${_('Shown to the other player','Sieht die andere Person')}" value="${esc(cfg.name||'')}" oninput="cfg.name=this.value.trim();store.set('cfg',cfg)" onchange="card()">`;
+const record=()=>{const l=Object.values(pals);return l.length?`<div class="opt" style="display:block"><b>${_('Games so far','Bisherige Partien')}</b>${l.sort((a,b)=>b[1]+b[2]-a[1]-a[2]).slice(0,5).map(p=>`<p class="tab"><span>${_('You','Du')} : ${esc(p[0])||_('Friend','Gegenüber')}</span><span>${+p[1]} : ${+p[2]}</span></p>`).join('')}</div>`:''};
 function friendSheet(){
-  if(joinCode)return `<h2>${_('Join your friend','Mitspielen')}</h2><p>${M?_('This replaces the friend game you have now.','Das ersetzt deine laufende Partie mit jemand anderem.'):_('Your friend is waiting for you.','Du wirst schon erwartet.')}</p><div class="code">${joinCode}</div><input id="code" type="hidden" value="${joinCode}"><div class="two"><button class="big alt" onclick="joinCode='';shut()">${_('Not now','Nicht jetzt')}</button><button class="big" onclick="join()">${_('Join','Beitreten')}</button></div>`;
+  if(joinCode)return `<h2>${_('Join your friend','Mitspielen')}</h2><p>${M?_('This replaces the friend game you have now.','Das ersetzt deine laufende Partie mit jemand anderem.'):_('Your friend is waiting for you.','Du wirst schon erwartet.')}</p><div class="code">${joinCode}</div><input id="code" type="hidden" value="${joinCode}">${nameField()}<div class="two"><button class="big alt" onclick="joinCode='';shut()">${_('Not now','Nicht jetzt')}</button><button class="big" onclick="join()">${_('Join','Beitreten')}</button></div>`;
   if(!M)return `<h2>${_('Play a friend','Zu zweit spielen')}</h2><p>${_('Each of you plays on your own phone. One starts a game, the other joins with its code.','Jeder spielt am eigenen Handy. Einer startet die Partie, der andere tritt mit dem Code bei.')}</p>
-    <button class="big" style="margin:18px 0 24px" onclick="host()">${_('Start a game','Partie starten')}</button><label for="code">${_('Got a code?','Hast du einen Code?')}</label><div class="two" style="margin-top:6px"><input id="code" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="big alt" onclick="join()">${_('Join','Beitreten')}</button></div><p id="jmsg" aria-live="polite"></p>`;
+    <div style="margin-top:14px">${nameField()}</div><button class="big" style="margin:14px 0 20px" onclick="host()">${_('Start a game','Partie starten')}</button><label for="code">${_('Got a code?','Hast du einen Code?')}</label><div class="two" style="margin-top:6px"><input id="code" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="big alt" onclick="join()">${_('Join','Beitreten')}</button></div><p id="jmsg" aria-live="polite"></p>${record()}`;
   if(!M.s)return `<h2>${_('Looking for the game','Partie wird gesucht')}</h2><div class="code">${M.code}</div><p>${_('It opens as soon as it is found. If this takes long, check the code and ask your friend to open the app.','Sie öffnet sich, sobald sie gefunden ist. Dauert es lange, prüf den Code und lass die andere Person die App öffnen.')}</p><div class="two"><button class="big alt" onclick="leave()">${_('Stop looking','Suche beenden')}</button></div>`;
   if(!M.on)return `<h2>${_('Invite your friend','Einladen')}</h2><p>${_('Send the link, or read out the code. Your room stays open, so you can play solo until someone joins. We will let you know.','Schick den Link oder sag den Code durch. Dein Raum bleibt offen: Du kannst solange solo spielen und bekommst Bescheid, sobald jemand beitritt.')}</p><div class="code">${M.code}</div>
     <div class="two">${navigator.share?`<button class="big" onclick="navigator.share({text:invite()}).catch(()=>{})">${_('Share','Teilen')}</button>`:`<a class="big" href="https://wa.me/?text=${encodeURIComponent(invite())}" target="_blank" rel="noopener">WhatsApp</a>`}<button class="big alt" onclick="copyLink(this)">${_('Copy link','Link kopieren')}</button></div><div class="two" style="margin-top:10px"><button class="big alt" onclick="leave()">${_('Close room','Raum schließen')}</button><button class="big alt" onclick="shut()">${_('Play solo','Solo spielen')}</button></div>`;
-  return `<h2>${_('Leave this match?','Partie verlassen?')}</h2><p>${_('The game with your friend ends and the score is lost.','Eure Partie endet und der Spielstand geht verloren.')}</p><div class="two"><button class="big alt" onclick="leave()">${_('Leave match','Verlassen')}</button><button class="big" onclick="shut()">${_('Keep it','Behalten')}</button></div>`;}
+  return `<h2>${_('Leave this match?','Partie verlassen?')}</h2><p>${running()?_('That counts as giving up: ','Das zählt als Aufgabe: ')+pal()+_(' wins this game.',' gewinnt diese Partie.'):pal()+_(' will be told that you left.',' erfährt, dass du gegangen bist.')}</p>${record()}<div class="two"><button class="big alt" onclick="leave()">${running()?_('Give up','Aufgeben'):_('Leave','Verlassen')}</button><button class="big" onclick="shut()">${_('Keep playing','Weiterspielen')}</button></div>`;}
 
 /* ---------- screens ---------- */
 const go=h=>{if(location.hash!==h)location.hash=h;else route()};
@@ -457,10 +503,11 @@ function route(){
 const words=i=>_(LESSONS,LESSONS_DE)[i];
 const lesson=i=>{const l=LESSONS[i],b=Array(26).fill(0);for(const k in l.pos)b[k]=l.pos[k];return {b,dice:l.dice}};
 function home(){
+  if(M&&M.gone&&M.seen)dropMatch();
   const s=store.get('game',null);
   $('home').innerHTML=`<div class="wrap"><button id="lang" lang="${_('de','en')}" onclick="setLang(_('de','en'))">${_('Deutsch','English')}</button><h1 aria-label="Wurfzabel">${INITIAL}<span aria-hidden="true">urfzabel</span></h1>
   <div class="foes">${L.map((l,i)=>`<button class="foe" onclick="start(${i})" aria-label="${_('New game against','Neue Partie gegen')} ${lvl(i).join('. ')}">${PLANTS[i]}<b>${lvl(i)[0]}</b><small>${stats[i][0]+stats[i][1]?`${stats[i][0]} : ${stats[i][1]}`:''}</small></button>`).join('')}</div>
-  <div>${M&&M.on&&M.s?`<div class="links" style="margin:0 0 10px"><button class="big" onclick="openMatch()">${M.s.turn===M.role&&!M.s.over?_('Your turn, friend waits','Du bist dran'):_('Back to your friend','Zurück zur Partie')}</button><button class="tool" aria-label="${_('Leave the match','Partie verlassen')}" onclick="joinCode='';openSheet('friend')"><svg width="24" height="24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`:''}
+  <div>${M&&M.on&&M.s?`<div class="links" style="margin:0 0 10px"><button class="big" onclick="openMatch()">${M.gone?goneText():M.s.turn===M.role&&!M.s.over?_('Your turn against ','Du bist dran gegen ')+pal():_('Match with ','Partie mit ')+pal()}</button><button class="tool" aria-label="${_('Leave the match','Partie verlassen')}" onclick="joinCode='';openSheet('friend')"><svg width="24" height="24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`:''}
   ${s?`<button class="big ${M&&M.on&&M.s?'alt':''}" onclick="resume()">${_('Continue against','Weiter gegen')} ${lvl(s.level)[0]}</button>`:''}
   ${M&&M.on&&M.s?'':`<button class="big alt" style="margin-top:10px" onclick="joinCode='';openSheet('friend')">${M?M.role==='a'?_('Your room is open','Dein Raum ist offen'):_('Looking for the game','Partie wird gesucht'):_('Play a friend','Zu zweit spielen')}</button>`}
   <div class="links"><button class="big alt" onclick="go('#tips')">${_('Learn','Lernen')}</button><button class="big alt" onclick="openSheet('settings')">${_('Settings','Einstellungen')}</button></div></div></div>`;
@@ -485,12 +532,12 @@ function fillSheet(){
   const seg=(title,items,now,run)=>`<div class="opt" style="display:block"><b>${title}</b><div class="seg" role="radiogroup" aria-label="${title}">${items.map(([k,t])=>`<button role="radio" aria-checked="${now===k}" onclick="${run.replace('$',k)}">${t}</button>`).join('')}</div></div>`;
   $('sheet').firstChild.innerHTML=sheet==='friend'?friendSheet():sheet==='note'&&n?`<h2>${n.word}</h2><p>${n.text}</p>${still(n.start,n.segs)}<p>${_('Your chance to win after your move:','Deine Gewinnchance nach dem Zug:')} ${Math.round(n.wp*100)}%</p>
     <div class="two">${g.phase==='over'||g.net?'':`<button class="big alt" onclick="shut('redo')">${n.best?_('Take it back','Zurücknehmen'):_('Try again','Nochmal')}</button>`}<button class="big" onclick="shut(${g.phase==='review'?"'cont'":''})">${_('Play on','Weiter')}</button></div>`
-  :`<h2>${_('Settings','Einstellungen')}</h2>${opt('arrows',_('Arrows','Pfeile'),_('Draw moves and hints as arrows. When off, small marks show them.','Züge und Tipps als Pfeile zeigen. Sonst zeigen kleine Markierungen sie an.'))}${opt('coach',_('Move rating','Zugbewertung'),_('A small label after each move. Tap it to see why.','Ein kleines Etikett nach jedem Zug. Antippen zeigt, warum.'))}
-    ${seg(_('Animation speed','Tempo der Animationen'),[['Slow',_('Slow','Langsam')],['Normal','Normal'],['Fast',_('Fast','Schnell')]],cfg.speed,"cfg.speed='$';store.set('cfg',cfg);fillSheet()")}${seg(_('Language','Sprache'),[['de','Deutsch'],['en','English']],cfg.lang,"setLang('$')")}
+  :`<h2>${_('Settings','Einstellungen')}</h2>${g&&g.net&&!g.end&&$('game').classList.contains('on')?`<button class="big alt" onclick="sheet='friend';fillSheet()">${_('Leave this match','Partie verlassen')}</button>`:''}${opt('arrows',_('Arrows','Pfeile'),_('Draw moves and hints as arrows. When off, small marks show them.','Züge und Tipps als Pfeile zeigen. Sonst zeigen kleine Markierungen sie an.'))}${opt('coach',_('Move rating','Zugbewertung'),_('A small label after each move. Tap it to see why.','Ein kleines Etikett nach jedem Zug. Antippen zeigt, warum.'))}
+    ${seg(_('Animation speed','Tempo der Animationen'),[['Slow',_('Slow','Langsam')],['Normal','Normal'],['Fast',_('Fast','Schnell')]],cfg.speed,"cfg.speed='$';store.set('cfg',cfg);fillSheet()")}${seg(_('Language','Sprache'),[['de','Deutsch'],['en','English']],cfg.lang,"setLang('$')")}<div class="opt" style="display:block">${nameField()}</div>
     ${/iP(hone|ad)/.test(navigator.userAgent)&&!navigator.standalone?`<p style="margin-bottom:16px">${_('<b>Put it on your Home Screen:</b> in Safari, tap Share, then Add to Home Screen.','<b>Auf den Home-Bildschirm:</b> in Safari auf Teilen tippen, dann auf Zum Home-Bildschirm.')}</p>`:''}<button class="big" onclick="shut()">${_('Close','Schließen')}</button>`;
 }
 $('sheet').onclick=e=>{if(e.target===$('sheet'))shut()};
 window.onhashchange=()=>{route();ping()};window.onresize=fit;
 {const s=atob(NET),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);BG.load(new Float32Array(u.buffer))}
 if(location.protocol.startsWith('http')){document.documentElement.classList.add('web');if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
-setLang(cfg.lang);route();connect();
+setLang(cfg.lang);route();connect();farewell();

@@ -94,7 +94,9 @@ a.big{color:inherit;text-decoration:none;display:grid;place-items:center}
 .links .tool{width:58px;min-height:52px}
 .code{font:600 clamp(40px,13vw,60px)/1 Grenze,serif;letter-spacing:.1em;text-align:center;background:var(--p2);border-radius:26px;padding:22px 6px;margin:16px 0;-webkit-user-select:text;user-select:text}
 #code{flex:1.3;min-width:0;border:0;border-radius:var(--leaf);background:var(--p2);color:var(--ink);font:700 24.8px Grenze,serif;letter-spacing:.06em;text-align:center;text-transform:uppercase;-webkit-user-select:text;user-select:text}
-#code:focus{outline:3px solid var(--ink)}
+label{font-weight:600}.field{display:block;width:100%;min-height:52px;margin:5px 0 4px;padding:0 18px;border:0;border-radius:var(--leaf);background:var(--p2);color:var(--ink);font:600 21px Grenze,serif;-webkit-user-select:text;user-select:text}.field::placeholder{color:var(--dim);font-weight:400;opacity:.8}
+.tab{display:flex;justify-content:space-between;padding:4px 0}.opt .tab span:last-child{flex:none}
+.field:focus,#code:focus{outline:3px solid var(--ink)}
 /* lessons */
 .top{margin:-8px 0 4px -12px}
 #tips h1,.art h1{font:800 42.2px/1.08 var(--d);letter-spacing:0;margin:4px 0 20px}.art h1{font-size:34.7px}
@@ -117,7 +119,7 @@ a.big{color:inherit;text-decoration:none;display:grid;place-items:center}
  <div class="bar" id="mbar"><span class="nm">You</span><span class="pp" id="mpip"></span><button id="chip" data-f="note"></button></div>
  <div id="btns"></div>
 </main>
-<div id="ping" role="status" hidden><button class="big" onclick="openMatch()"><span id="pingt"></span></button><button class="tool" aria-label="OK" onclick="hush=M.s.n;ping()"><svg width="24" height="24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div id="ping" role="status" hidden><button class="big" onclick="openMatch()"><span id="pingt"></span></button><button class="tool" aria-label="OK" onclick="M.gone?dropMatch():hush=M.s.n;ping()"><svg width="24" height="24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 <div id="sheet" role="dialog" aria-modal="true"><div></div></div>
 <script src="engine.js"></script><script src="net.js"></script><script src="lessons.js"></script><script src="lessons_de.js"></script><script src="link.js"></script><script src="app.js"></script>
 </body></html>
