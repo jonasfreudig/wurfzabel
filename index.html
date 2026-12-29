@@ -48,7 +48,7 @@ h1,h2,h3,p{margin:0}
 .bar{display:flex;align-items:center;gap:8px;padding:0 16px;height:52px;flex:none}
 .bar .nm{font:600 18.6px var(--d);letter-spacing:0}
 .bar .pp{color:var(--dim);font-size:18.6px}
-#bbar{padding:0 6px}#bbar .face svg{height:40px;display:block}#bbar .icon:last-child{margin-left:auto}
+#bbar{padding:0 6px}#bbar .face svg{height:40px;display:block}#bbar .pp{flex:1}
 #mid{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0}
 #bw{position:relative;flex:none;margin:0 6px;isolation:isolate}
 #board{width:100%;display:block;overflow:visible;touch-action:none}
@@ -76,6 +76,14 @@ h1,h2,h3,p{margin:0}
 @media (orientation:landscape){#game.on{display:grid;grid-template:auto 1fr auto auto/auto 1fr}#mid{grid-row:1/5;height:100vh}#bw{height:calc(100vh - 8px);aspect-ratio:564/500}#board{height:100%}#mbar{grid-row:3}#btns{grid-row:4}#bbar{grid-row:1;grid-column:2}
  #home .wrap{max-width:760px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:30px;align-content:center}#home h1{font-size:min(8vw,74px);grid-row:1/3;margin:0;align-self:center}#home h1 svg{width:min(15vw,140px)}#lang{right:auto;left:14px}.foes{margin:0 0 14px}.foe svg{width:min(100%,28vh)}}
 #ping{position:absolute;z-index:8;top:6px;left:10px;right:10px;max-width:480px;margin:0 auto;display:flex;gap:8px;animation:in .3s;filter:drop-shadow(0 5px 12px rgba(20,46,26,.4))}#ping[hidden]{display:none}#ping .big,#ping .tool{min-height:52px}
+/* chat */
+#talk,.tool{position:relative}#talk[hidden]{display:none}
+.new{position:absolute;top:2px;right:0;min-width:21px;height:21px;border-radius:11px;padding:0 5px;background:var(--bot);color:var(--white);font:600 15px/21px Grenze,serif;text-align:center}.new[hidden]{display:none}
+#toast{position:absolute;z-index:7;top:54px;right:12px;max-width:min(78%,340px);padding:9px 16px;border-radius:18px 4px 18px 18px;background:var(--white);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;animation:in .25s;filter:drop-shadow(0 4px 10px rgba(20,46,26,.3))}#toast[hidden]{display:none}
+#log{height:min(46vh,340px);overflow-y:auto;display:flex;flex-direction:column;gap:7px;overscroll-behavior:contain}
+#log p{max-width:82%;align-self:flex-start;padding:7px 14px;border-radius:5px 18px 18px 18px;background:#e6d8f4;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+#log p:first-child{margin-top:auto}#log .mine{align-self:flex-end;background:#ffd9ad;border-radius:18px 5px 18px 18px}#log .none{background:none;align-self:center;color:var(--dim)}
+form .field{flex:1;min-width:0;margin:0;min-height:56px}
 /* sheet */
 #sheet{position:fixed;inset:0;z-index:9;visibility:hidden;background:rgba(20,46,26,0);transition:background .22s,visibility 0s .22s;display:flex;align-items:flex-end;justify-content:center}
 #sheet>div{background:var(--white);width:100%;max-width:520px;max-height:88%;overflow-y:auto;border-radius:30px 30px 0 0;padding:26px 22px 22px;transform:translateY(102%);transition:transform .26s cubic-bezier(.3,.8,.3,1)}
@@ -115,12 +123,13 @@ label{font-weight:600}.field{display:block;width:100%;min-height:52px;margin:5px
 <main id="tips" class="screen"></main>
 <main id="tip" class="screen"></main>
 <main id="game" class="screen">
- <div class="bar" id="bbar"><button class="icon" data-f="home" aria-label="Back"><svg width="24" height="24"><path d="M15 5l-7 7 7 7"/></svg></button><span class="face" id="bface"></span><span class="nm" id="bname"></span><span class="pp" id="bpip"></span><button class="icon" data-f="menu" aria-label="Settings"><svg width="24" height="24"><path d="M3 8h9M18 8h3M3 16h3M12 16h9"/><circle cx="15" cy="8" r="2.8"/><circle cx="9" cy="16" r="2.8"/></svg></button></div>
+ <div class="bar" id="bbar"><button class="icon" data-f="home" aria-label="Back"><svg width="24" height="24"><path d="M15 5l-7 7 7 7"/></svg></button><span class="face" id="bface"></span><span class="nm" id="bname"></span><span class="pp" id="bpip"></span><button class="icon" id="talk" aria-label="Chat" onclick="openChat()" hidden></button><button class="icon" data-f="menu" aria-label="Settings"><svg width="24" height="24"><path d="M3 8h9M18 8h3M3 16h3M12 16h9"/><circle cx="15" cy="8" r="2.8"/><circle cx="9" cy="16" r="2.8"/></svg></button></div>
  <div id="mid"><div id="bw"><div id="plate"></div><svg id="board"></svg><div id="cap" aria-live="polite"></div><div id="throw" aria-hidden="true"></div></div></div>
  <div class="bar" id="mbar"><span class="nm">You</span><span class="pp" id="mpip"></span><button id="chip" data-f="note"></button><button id="auto" data-f="auto" hidden></button></div>
  <div id="btns"></div>
 </main>
 <div id="ping" role="status" hidden><button class="big" onclick="openMatch()"><span id="pingt"></span></button><button class="tool" aria-label="OK" onclick="M.gone?dropMatch():hush=M.s.n;ping()"><svg width="24" height="24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<button id="toast" onclick="openChat()" aria-live="polite" hidden></button>
 <div id="sheet" role="dialog" aria-modal="true"><div></div></div>
 <script src="engine.js"></script><script src="net.js"></script><script src="lessons.js"></script><script src="lessons_de.js"></script><script src="link.js"></script><script src="app.js"></script>
 </body></html>

@@ -242,7 +242,7 @@ function side(){
   else if(ph==='over')bt=g.end?go(_('Home','Zum Start'),'home'):go(_('Play again','Nochmal spielen'),'again');
   else bt=tool(UNDO,_('Undo','Rückgängig'),'undo',!moving||!g.hist.length||busy)+(g.net?'':tool(BULB,_('Hint','Tipp'),'hint',!moving||g.hist.length||busy))+go(moving?_('Done','Fertig'):ph==='open'?_('Who starts?','Wer beginnt?'):foe()+_(' plays',' spielt'),'done',!moving||busy||BG.legalSteps(g.b,g.left).length);
   $('plate').className=ph==='bot'||(busy&&g.turn==='bot')?'bot':ph==='open'||ph==='over'?'both':'';
-  set('bname',foe());set('bface',g.net?'':PLANTS[g.level]);set('bpip',BG.pips(BG.flip(g.b))+' pips'+(g.net&&!g.end&&!near()?_(', away',', nicht da'):''));set('mpip',BG.pips(g.b)+' pips');
+  badge();set('bname',foe());set('bface',g.net?'':PLANTS[g.level]);set('bpip',BG.pips(BG.flip(g.b))+' pips'+(g.net&&!g.end&&!near()?_(', away',', nicht da'):''));set('mpip',BG.pips(g.b)+' pips');
   $('cap').className=ph==='over'?'c':g.turn==='bot'?'r':'l'; // the half without dice
   if(set('cap',ph==='roll'&&!busy?'':cap)&&cap)$('cap').animate([{opacity:0},{opacity:1}],200);
   const fin=!g.end&&g.pos===undefined&&(ph==='roll'||ph==='move'||(auto&&ph==='bot'))&&(auto||clear());
@@ -378,12 +378,12 @@ const WEB='https://jonasfreudig.github.io/wurfzabel/', ABC='ABCDEFGHJKMNPQRSTUVW
 const keep=()=>store.set('match',M), other=()=>M.role==='a'?'b':'a', view=(b,by=M.role)=>by==='a'?b.slice():BG.flip(b), near=()=>Date.now()-seen<25000;
 const topic=x=>`jf-backgammon/1/${M.code}/${x}`, cast=(x,o)=>links.forEach(l=>l.send(topic(x),JSON.stringify(o),x!=='l'));
 const hello=()=>{if(M&&!document.hidden)cast('l',{by:M.role,n:M.s?M.s.n:0})};
-const card=()=>{if(M&&(M.role==='a'||M.s))cast(M.role,{id:cfg.id,name:cfg.name||''})}; // kept by the relay, so it also tells the host that someone joined
+const card=()=>{if(M&&(M.role==='a'||M.s))cast(M.role,{id:cfg.id,name:cfg.name||'',pk:M.pk||''})}; // kept by the relay, so it also tells the host that someone joined
 function connect(){
-  if(!M||links.length)return;const code=M.code;
-  links=RELAYS.map(u=>{const l=relay(u,['s','l','a','b','q'].map(topic),(t,p)=>{if(M&&M.code===code){hear(t.slice(-1),p,l);ping()}},
+  if(!M||links.length)return;const code=M.code;makeKey();
+  links=RELAYS.map(u=>{const l=relay(u,['s','l','a','b','q','x','y'].map(topic),(t,p)=>{if(M&&M.code===code){hear(t.slice(-1),p,l);ping()}},
     ()=>{hello();if(fresh===code&&!l.told&&M&&M.code===code){l.told=true;l.send(topic('s'),JSON.stringify(M.s),true)} // a brand-new room: nothing newer can be on the relay, so do not wait
-      card();setTimeout(()=>{if(M&&M.code===code&&M.s&&(l.n||0)<M.s.n)l.send(topic('s'),JSON.stringify(M.s),true)},1500)});return l});
+      card();sendChat();setTimeout(()=>{if(M&&M.code===code&&M.s&&(l.n||0)<M.s.n)l.send(topic('s'),JSON.stringify(M.s),true)},1500)});return l});
 }
 function disconnect(){links.forEach(l=>l.stop());links=[];seen=0}
 // Tells the other phone that this one left. Remembered until it is sent, in case there is no connection right now.
@@ -414,7 +414,7 @@ function valid(s){
   for(const q of m.path){if(!Array.isArray(q)||!Number.isInteger(q[0])||q[0]<1||q[0]>25||!m.dice.includes(q[1])||!(c=BG.step(c,q[0],q[1])))return false}
   return c.join()===end&&BG.plays(from,...m.dice).some(p=>p.b.join()===end)&&(s.over===s.by)===BG.won(c);}
 function hear(kind,text,l){
-  let o;if(M.gone||!text||text.length>3000)return;try{o=JSON.parse(text)}catch(e){return}
+  let o;if(M.gone||!text||text.length>(kind==='x'||kind==='y'?60000:3000))return;try{o=JSON.parse(text)}catch(e){return}
   if(kind==='s'){
     if(!valid(o))return;l.n=o.n;const old=M.s;
     if(old&&o.n<old.n)return l.send(topic('s'),JSON.stringify(old),true);
@@ -425,12 +425,14 @@ function hear(kind,text,l){
     if(settle())return;
     if($('home').classList.contains('on')&&sheet!=='friend')home();
     if(($('game').classList.contains('on')&&g&&g.net)||(sheet==='friend'&&!joinCode))openMatch();
-  }else if(kind==='q'){
+  }else if(kind===(M.role==='a'?'y':'x')){mailbox=o;readChat(o)}
+  else if(kind==='q'){
     if(!o||(o.by!=='a'&&o.by!=='b')||!Number.isInteger(o.n))return;const code=M.code;M.quit=o;
     if(!settle())setTimeout(()=>{if(M&&M.code===code&&settle(true))ping()},4000);
   }else if(kind===other()){
     if(!o||typeof o.id!=='string'||!/^p[a-z0-9]{6,20}$/.test(o.id)||typeof o.name!=='string')return;
-    M.them={id:o.id,name:o.name.trim().slice(0,16)};keep();
+    const pk=typeof o.pk==='string'&&/^[A-Za-z0-9+/=]{88}$/.test(o.pk)?o.pk:'',met=M.them&&M.them.pk===pk;
+    M.them={id:o.id,name:o.name.trim().slice(0,16),pk};keep();if(!met){sendChat();if(mailbox)readChat(mailbox);if(sheet==='chat')fillSheet()}
     if(kind==='b')joined();if(g&&g.net&&$('game').classList.contains('on'))side();else if($('home').classList.contains('on')&&!sheet)home();
   }
   else if(kind==='l'&&o&&o.by===other()){
@@ -474,16 +476,18 @@ function goodbye(){
   if(!M.gone&&M.s){if(running())tally(false,0);store.set('bye',{code:M.code,role:M.role,n:M.s.n});farewell()}
   dropMatch();
 }
-function dropMatch(){disconnect();M=null;store.set('match',null);store.set('netg',null);if(g&&g.net){run++;g=null}}
+function dropMatch(){disconnect();mailbox=null;$('toast').hidden=true;M=null;store.set('match',null);store.set('netg',null);if(g&&g.net){run++;g=null}}
 function leave(){const inGame=$('game').classList.contains('on')&&g&&g.net;goodbye();sheet='';history.go(inGame?-2:-1);setTimeout(home,80)}
 // The end screen after the other player left; going home from there clears the match away.
 function ended(){
+  $('toast').hidden=true;
   run++;sel=pick=0;busy=rolling=skip=false;drag=null;arrow=[];live=null;$('throw').innerHTML='';M.seen=true;keep();$('ping').hidden=true;
   if(!M.s){dropMatch();return go('')}
   g={net:true,end:true,b:view(M.s.b),turn:'me',phase:'over',dice:null,left:[],hist:[],wp:.5};
   say(goneText()+(M.forfeit?`<small>${_('You win!','Du gewinnst!')}</small>`:''));go('#game');draw(true);if(M.forfeit)confetti();
 }
 // Shows the match as it stands. A move the friend made while this phone was away is played out first.
+const toGame=()=>{if(!$('game').classList.contains('on')||sheet==='friend')go('#game')}; // leaves an open chat alone when the friend moves
 async function openMatch(){
   if(M.gone)return ended();
   if(!M.s||!M.on)return openSheet('friend');
@@ -491,8 +495,8 @@ async function openMatch(){
   const s=M.s,sv=store.get('netg',null),me=++run,shown=g&&g.net&&g.dice?g.dice.join():'';if(live){await live;live=null;if(me!==run)return}
   sel=pick=0;busy=rolling=skip=false;drag=null;arrow=[];cache={};cap='';$('throw').innerHTML='';
   const note=g&&g.net&&s.last?g.note:null, mine=s.turn===M.role;
-  if(sv&&sv.code===M.code&&sv.n===s.n&&!(sv.g.phase==='bot'&&(mine||s.over))){g=sv.g;go('#game');if(g.phase==='move')sel=g.b[25]&&movable().has(25)?25:0;draw(true);return}
-  g={net:true,b:view(s.b),turn:mine?'me':'bot',phase:'bot',dice:null,left:[],hist:[],wp:.5,note};go('#game');
+  if(sv&&sv.code===M.code&&sv.n===s.n&&!(sv.g.phase==='bot'&&(mine||s.over))){g=sv.g;toGame();if(g.phase==='move')sel=g.b[25]&&movable().has(25)?25:0;draw(true);return}
+  g={net:true,b:view(s.b),turn:mine?'me':'bot',phase:'bot',dice:null,left:[],hist:[],wp:.5,note};toGame();
   if(!s.last)return opening(M.role==='a'?s.open:[s.open[1],s.open[0]]);
   if(s.by!==M.role){const d=s.last.dice;g.turn='bot';g.b=view(s.last.b0);return botTurn(d,shown===d.join(),{path:s.last.path})}
   if(s.over)return finish2();
@@ -501,6 +505,46 @@ async function openMatch(){
 function finish2(){g.phase='over';say(_('You won!','Gewonnen!'));draw(true)}
 setInterval(()=>{hello();ping();if(g&&g.net&&$('game').classList.contains('on'))side()},9000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)links.forEach(l=>l.wake())});
+/* chat: messages live in M.chat as {k, by, t, r}: order number, sender, text, read. Each side keeps its own list on the relays.
+   The relays are public, so the lists are encrypted with a key that the two phones agree on (ECDH) and that is never sent. */
+let mailbox=null,secret={},hideToast=0;
+const S=self.crypto&&crypto.subtle,EC={name:'ECDH',namedCurve:'P-256'},b64=u=>btoa(Array.from(new Uint8Array(u),c=>String.fromCharCode(c)).join('')),un64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function makeKey(){
+  const m=M;if(!S||m.key)return;const p=await S.generateKey(EC,true,['deriveKey']),key=await S.exportKey('jwk',p.privateKey),pk=b64(await S.exportKey('raw',p.publicKey));
+  if(M!==m||m.key)return;m.key=key;m.pk=pk;keep();card();if(sheet==='chat')fillSheet();
+}
+async function chatKey(){
+  const m=M,pk=m&&m.them&&m.them.pk;if(!S||!pk||!m.key)return null;if(secret.id===pk+m.pk)return secret.k;
+  const k=await S.deriveKey({name:'ECDH',public:await S.importKey('raw',un64(pk),EC,false,[])},await S.importKey('jwk',m.key,EC,false,['deriveKey']),{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  secret={id:pk+m.pk,k};return k;
+}
+async function sendChat(){
+  const m=M,l=((m&&m.chat)||[]).filter(c=>c.by===m.role).slice(-40).map(c=>[c.k,c.t]);if(!l.length)return;
+  const k=await chatKey();if(!k||M!==m)return;const iv=crypto.getRandomValues(new Uint8Array(12)),d=await S.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify(l)));
+  if(M===m)cast(m.role==='a'?'x':'y',{iv:b64(iv),d:b64(d)});
+}
+async function readChat(o){
+  const m=M;let l;try{const k=await chatKey();if(!k)return;l=JSON.parse(new TextDecoder().decode(await S.decrypt({name:'AES-GCM',iv:un64(o.iv)},k,un64(o.d))))}catch(e){return} // not from the friend, or damaged
+  if(M!==m||m.gone||!Array.isArray(l))return;const by=other(),c=m.chat=m.chat||[],n=c.length;
+  for(const q of l.slice(-40))if(Array.isArray(q)&&Number.isInteger(q[0])&&q[0]>0&&q[0]<1e6&&typeof q[1]==='string'&&q[1]&&!c.some(x=>x.by===by&&x.k===q[0]))c.push({k:q[0],by,t:q[1].slice(0,300),r:sheet==='chat'});
+  if(c.length===n)return;const last=c.at(-1);c.sort((a,b)=>a.k-b.k||(a.by<b.by?-1:1));keep();
+  if(sheet==='chat')return showLog();
+  $('toast').innerHTML=`<b>${pal()}:</b> ${esc(last.t)}`;$('toast').hidden=false;clearTimeout(hideToast);hideToast=setTimeout(()=>{$('toast').hidden=true},7000);badge();
+}
+const unread=()=>((M&&M.chat)||[]).filter(c=>c.by!==M.role&&!c.r).length;
+function badge(){const n=unread(),on=!!(g&&g.net&&!g.end&&M&&M.on);$('talk').hidden=!on;document.querySelectorAll('.new').forEach(e=>{e.textContent=n||'';e.hidden=!n})}
+function openChat(){if(M&&!M.gone)openSheet('chat')}
+function showLog(){
+  const c=M.chat||[];c.forEach(x=>x.r=true);keep();badge();$('toast').hidden=true;const e=$('log');if(!e)return;
+  e.innerHTML=c.length?c.map(x=>`<p class="${x.by===M.role?'mine':''}">${esc(x.t)}</p>`).join(''):`<p class="none">${_('No messages yet. Say hello!','Noch keine Nachrichten. Sag hallo!')}</p>`;e.scrollTop=e.scrollHeight;
+}
+function talk(){
+  const e=$('line'),t=e.value.trim().slice(0,300);e.focus();if(!t||!M||M.gone)return;const c=M.chat=M.chat||[];
+  c.push({k:1+Math.max(0,...c.map(x=>x.k)),by:M.role,t,r:true});e.value='';showLog();sendChat();
+}
+const chatSheet=()=>`<h2>${_('Chat with ','Chat mit ')+pal()}</h2>${!S||(M.them&&!M.them.pk)?`<p>${_('Chat works once you both have the newest version.','Der Chat geht, sobald ihr beide die neueste Version habt.')}</p>`:!M.them?`<p>${_('Connecting…','Verbinde…')}</p>`
+  :`<div id="log" role="log" aria-live="polite"></div><form class="two" style="margin-top:12px" onsubmit="talk();return false"><input class="field" id="line" maxlength="300" autocomplete="off" enterkeyhint="send" aria-label="${_('Message','Nachricht')}" placeholder="${_('Message','Nachricht')}"><button class="tool" style="background:var(--you)" aria-label="${_('Send','Senden')}"><svg width="24" height="24"><path d="M12 20V5M5.5 11.500 12 5l6.500 6.500"/></svg></button></form>`}`;
+const BUBBLE='<svg width="24" height="24"><path d="M4 5h16v11h-9l-4.500 4v-4H4z"/></svg><i class="new" hidden></i>';
 const invite=()=>_('Play backgammon with me: ','Spiel Backgammon mit mir: ')+`${WEB}#join-${M.code}`;
 async function copyLink(b){let ok=false;try{await navigator.clipboard.writeText(invite());ok=true}catch(e){const t=document.createElement('textarea');t.value=invite();document.body.append(t);t.select();try{ok=document.execCommand('copy')}catch(e){}t.remove()}b.textContent=ok?_('Copied','Kopiert'):_('Type the code instead','Bitte Code eintippen')}
 const nameField=()=>`<label for="me">${_('Your name','Dein Name')}</label><input class="field" id="me" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="${_('Nickname, publicly visible','Spitzname, öffentlich sichtbar')}" value="${esc(cfg.name||'')}" oninput="cfg.name=this.value.trim();store.set('cfg',cfg)" onchange="card()">`;
@@ -547,10 +591,11 @@ function home(){
   const s=store.get('game',null);
   $('home').innerHTML=`<div class="wrap"><button id="lang" lang="${_('de','en')}" onclick="setLang(_('de','en'))">${_('Deutsch','English')}</button><h1 aria-label="Wurfzabel">${INITIAL}<span aria-hidden="true">urfzabel</span></h1>
   <div class="foes">${L.map((l,i)=>`<button class="foe" onclick="start(${i})" aria-label="${_('New game against','Neue Partie gegen')} ${lvl(i).join('. ')}">${PLANTS[i]}<b>${lvl(i)[0]}</b><small>${stats[i][0]+stats[i][1]?`${stats[i][0]} : ${stats[i][1]}`:''}</small></button>`).join('')}</div>
-  <div>${M&&M.on&&M.s?`<div class="links" style="margin:0 0 10px"><button class="big" onclick="openMatch()">${M.gone?goneText():M.s.turn===M.role&&!M.s.over?_('Your turn against ','Du bist dran gegen ')+pal():_('Match with ','Partie mit ')+pal()}</button><button class="tool" aria-label="${_('Leave the match','Partie verlassen')}" onclick="joinCode='';openSheet('friend')"><svg width="24" height="24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`:''}
+  <div>${M&&M.on&&M.s?`<div class="links" style="margin:0 0 10px"><button class="big" onclick="openMatch()">${M.gone?goneText():M.s.turn===M.role&&!M.s.over?_('Your turn against ','Du bist dran gegen ')+pal():_('Match with ','Partie mit ')+pal()}</button>${M.gone?'':`<button class="tool" aria-label="Chat" onclick="openChat()">${BUBBLE}</button>`}<button class="tool" aria-label="${_('Leave the match','Partie verlassen')}" onclick="joinCode='';openSheet('friend')"><svg width="24" height="24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`:''}
   ${s?`<button class="big ${M&&M.on&&M.s?'alt':''}" onclick="resume()">${_('Continue against','Weiter gegen')} ${lvl(s.level)[0]}</button>`:''}
   ${M&&M.on&&M.s?'':`<button class="big alt" style="margin-top:10px" onclick="joinCode='';openSheet('friend')">${M?M.role==='a'?_('Your room is open','Dein Raum ist offen'):_('Looking for the game','Partie wird gesucht'):_('Play a friend','Zu zweit spielen')}</button>`}
   <div class="links"><button class="big alt" onclick="go('#tips')">${_('Learn','Lernen')}</button><button class="big alt" onclick="openSheet('settings')">${_('Settings','Einstellungen')}</button></div></div></div>`;
+  badge();
 }
 function resume(){g=store.get('game',null);if(!g)return home();sel=pick=0;busy=rolling=skip=false;drag=null;arrow=[];cache={};cap='';$('throw').innerHTML='';const p=g.phase;
   go('#game');if(p==='bot')botTurn(g.dice);
@@ -568,6 +613,7 @@ function setLang(k){
   fit();if(sheet)fillSheet();if($('home').classList.contains('on'))home();
 }
 function fillSheet(){
+  if(sheet==='chat'){$('sheet').firstChild.innerHTML=M?chatSheet():'';if(M)showLog();return}
   const opt=(k,t,d)=>`<button class="opt" role="switch" aria-checked="${cfg[k]}" onclick="flip('${k}')"><span><b>${t}</b>${d}</span><i class="sw"></i></button>`,n=g&&g.note;
   const seg=(title,items,now,run)=>`<div class="opt" style="display:block"><b>${title}</b><div class="seg" role="radiogroup" aria-label="${title}">${items.map(([k,t])=>`<button role="radio" aria-checked="${now===k}" onclick="${run.replace('$',k)}">${t}</button>`).join('')}</div></div>`;
   $('sheet').firstChild.innerHTML=sheet==='friend'?friendSheet():sheet==='note'&&n?`<h2>${n.word}</h2><p>${n.text}</p>${still(n.start,n.segs)}<p>${_('Your chance to win after your move:','Deine Gewinnchance nach dem Zug:')} ${Math.round(n.wp*100)}%</p>
@@ -580,4 +626,7 @@ $('sheet').onclick=e=>{if(e.target===$('sheet'))shut()};
 window.onhashchange=()=>{route();ping()};window.onresize=fit;
 {const s=atob(NET),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);BG.load(new Float32Array(u.buffer))}
 if(location.protocol.startsWith('http')){document.documentElement.classList.add('web');if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
+$('talk').innerHTML=BUBBLE;
+// iPhones slide the keyboard over the page: lift the sheet above it
+if(self.visualViewport){const v=visualViewport;v.onresize=v.onscroll=()=>{$('sheet').style.bottom=Math.max(0,innerHeight-v.height-v.offsetTop)+'px'}}
 setLang(cfg.lang);route();connect();farewell();report();
