@@ -80,8 +80,9 @@ h1,h2,h3,p{margin:0}
 #talk,.tool{position:relative}#talk[hidden]{display:none}
 .new{position:absolute;top:2px;right:0;min-width:21px;height:21px;border-radius:11px;padding:0 5px;background:var(--bot);color:var(--white);font:600 15px/21px Grenze,serif;text-align:center}.new[hidden]{display:none}
 #toast{position:absolute;z-index:7;top:54px;right:12px;max-width:min(78%,340px);padding:9px 16px;border-radius:18px 4px 18px 18px;background:var(--white);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;animation:in .25s;filter:drop-shadow(0 4px 10px rgba(20,46,26,.3))}#toast[hidden]{display:none}
-#log{height:min(46vh,340px);overflow-y:auto;display:flex;flex-direction:column;gap:7px;overscroll-behavior:contain}
-#log p{max-width:82%;align-self:flex-start;padding:7px 14px;border-radius:5px 18px 18px 18px;background:#e6d8f4;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+#sheet>.chat{display:flex;flex-direction:column;overflow:hidden}#sheet>.chat>*{flex:none}
+#sheet #log{flex:0 1 340px;min-height:0}#log{overflow-y:auto;display:flex;flex-direction:column;gap:7px;overscroll-behavior:contain}
+#log p{flex:none;max-width:82%;align-self:flex-start;padding:7px 14px;border-radius:5px 18px 18px 18px;background:#e6d8f4;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
 #log p:first-child{margin-top:auto}#log .mine{align-self:flex-end;background:#ffd9ad;border-radius:18px 5px 18px 18px}#log .none{background:none;align-self:center;color:var(--dim)}
 form .field{flex:1;min-width:0;margin:0;min-height:56px}
 /* sheet */

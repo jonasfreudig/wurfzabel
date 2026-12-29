@@ -613,7 +613,8 @@ function setLang(k){
   fit();if(sheet)fillSheet();if($('home').classList.contains('on'))home();
 }
 function fillSheet(){
-  if(sheet==='chat'){$('sheet').firstChild.innerHTML=M?chatSheet():'';if(M)showLog();return}
+  $('sheet').firstChild.classList.toggle('chat',sheet==='chat');
+  if(sheet==='chat'){$('sheet').firstChild.innerHTML=M?chatSheet():'';if(M)showLog();if($('log'))new ResizeObserver(e=>{e[0].target.scrollTop=1e6}).observe($('log'));return} // the keyboard squeezes the list: keep the newest message in view
   const opt=(k,t,d)=>`<button class="opt" role="switch" aria-checked="${cfg[k]}" onclick="flip('${k}')"><span><b>${t}</b>${d}</span><i class="sw"></i></button>`,n=g&&g.note;
   const seg=(title,items,now,run)=>`<div class="opt" style="display:block"><b>${title}</b><div class="seg" role="radiogroup" aria-label="${title}">${items.map(([k,t])=>`<button role="radio" aria-checked="${now===k}" onclick="${run.replace('$',k)}">${t}</button>`).join('')}</div></div>`;
   $('sheet').firstChild.innerHTML=sheet==='friend'?friendSheet():sheet==='note'&&n?`<h2>${n.word}</h2><p>${n.text}</p>${still(n.start,n.segs)}<p>${_('Your chance to win after your move:','Deine Gewinnchance nach dem Zug:')} ${Math.round(n.wp*100)}%</p>
